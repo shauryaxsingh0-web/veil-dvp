@@ -20,6 +20,7 @@ pub mod error;
 pub mod events;
 pub mod instructions;
 pub mod math;
+pub mod rfq;
 pub mod state;
 pub mod token_cpi;
 
@@ -51,6 +52,10 @@ pub mod veil_settlement {
     }
 
     /// Seller publishes an OTC quote and funds the bond escrow.
+    ///
+    /// **The manual / demo path.** Terms are bound by the transaction the
+    /// seller signs. For the offchain-RFQ path with a standalone verifiable
+    /// signature, see `create_quote_signed`.
     #[allow(clippy::too_many_arguments)]
     pub fn create_quote<'info>(
         ctx: Context<'info, CreateQuote<'info>>,
@@ -62,6 +67,32 @@ pub mod veil_settlement {
         settlement_mode: SettlementMode,
     ) -> Result<()> {
         instructions::create_quote::handle_create_quote(
+            ctx,
+            quote_id,
+            buyer,
+            bond_amount,
+            cash_amount,
+            expiry,
+            settlement_mode,
+        )
+    }
+
+    /// Create a quote from an **offchain, seller-signed RFQ** (M3).
+    ///
+    /// Requires an Ed25519 precompile instruction immediately before this one,
+    /// verifying the seller's signature over the terms hash. The direct
+    /// `create_quote` above remains available as the manual/demo path.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_quote_signed<'info>(
+        ctx: Context<'info, CreateQuoteSigned<'info>>,
+        quote_id: [u8; 32],
+        buyer: Pubkey,
+        bond_amount: u64,
+        cash_amount: u64,
+        expiry: i64,
+        settlement_mode: SettlementMode,
+    ) -> Result<()> {
+        instructions::create_quote_signed::handle_create_quote_signed(
             ctx,
             quote_id,
             buyer,

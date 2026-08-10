@@ -81,69 +81,42 @@ pub fn handle_create_quote<'info>(
     settlement_mode: SettlementMode,
 ) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
+    let seller = ctx.accounts.seller.key();
+    let bond_mint = ctx.accounts.bond_mint.key();
+    let cash_mint = ctx.accounts.cash_mint.key();
 
-    // ---- Economic sanity -------------------------------------------------
-    require!(bond_amount > 0, VeilError::ZeroBondAmount);
-    require!(
-        settlement_mode == SettlementMode::ConfidentialCash || cash_amount > 0,
-        VeilError::ZeroCashAmount
-    );
-    require_keys_neq!(ctx.accounts.seller.key(), buyer, VeilError::SelfDealing);
-    require_keys_neq!(
-        ctx.accounts.bond_mint.key(),
-        ctx.accounts.cash_mint.key(),
-        VeilError::IdenticalMints
-    );
-
-    // ---- Expiry bounds (INV-07) -----------------------------------------
-    require!(expiry > now, VeilError::ExpiryInPast);
-    let ttl = math::sub_i64(expiry, now)?;
-    require!(ttl >= MIN_QUOTE_TTL_SECONDS, VeilError::ExpiryTooSoon);
-    require!(ttl <= MAX_QUOTE_TTL_SECONDS, VeilError::ExpiryTooDistant);
-
-    // Confidential mode is not implemented yet. Fail loudly rather than accept
-    // a quote we cannot settle — a quote that can never be settled would lock
-    // the seller's bonds in escrow until expiry.
-    require!(
-        settlement_mode == SettlementMode::Public,
-        VeilError::ConfidentialNotImplemented
-    );
-
-    let quote_key = ctx.accounts.quote.key();
-    let cash_commitment = [0u8; 64];
-
-    // ---- Bind the terms (INV-03) ----------------------------------------
-    let terms_hash = compute_terms_hash(&TermsInput {
-        program_id: &crate::ID,
-        cluster_domain: &ctx.accounts.config.cluster_domain,
-        quote_id: &quote_id,
-        seller: &ctx.accounts.seller.key(),
-        buyer: &buyer,
-        bond_mint: &ctx.accounts.bond_mint.key(),
-        cash_mint: &ctx.accounts.cash_mint.key(),
+    let params = QuoteParams {
+        quote_id,
+        buyer,
         bond_amount,
         cash_amount,
-        cash_commitment: &cash_commitment,
         expiry,
         settlement_mode,
-    });
+    };
 
-    let quote = &mut ctx.accounts.quote;
-    quote.version = QUOTE_SCHEMA_VERSION;
-    quote.quote_id = quote_id;
-    quote.seller = ctx.accounts.seller.key();
-    quote.buyer = buyer;
-    quote.bond_mint = ctx.accounts.bond_mint.key();
-    quote.cash_mint = ctx.accounts.cash_mint.key();
-    quote.bond_amount = bond_amount;
-    quote.cash_amount = cash_amount;
-    quote.cash_commitment = cash_commitment;
-    quote.expiry = expiry;
-    quote.created_at = now;
-    quote.status = QuoteStatus::Created;
-    quote.settlement_mode = settlement_mode;
-    quote.terms_hash = terms_hash;
-    quote.bump = ctx.bumps.quote; // INV-11
+    // Shared with `create_quote_signed` (INV-03). Keeping one implementation
+    // means the signed-RFQ path can never accept a quote this path refuses.
+    let terms_hash = validate_and_hash(
+        &params,
+        &seller,
+        &bond_mint,
+        &cash_mint,
+        &ctx.accounts.config.cluster_domain,
+        now,
+    )?;
+
+    let quote_key = ctx.accounts.quote.key();
+    let quote_bump = ctx.bumps.quote;
+    write_quote(
+        &mut ctx.accounts.quote,
+        &params,
+        seller,
+        bond_mint,
+        cash_mint,
+        terms_hash,
+        now,
+        quote_bump,
+    );
 
     // ---- Fund the escrow -------------------------------------------------
     //
@@ -171,10 +144,10 @@ pub fn handle_create_quote<'info>(
     emit!(QuoteCreated {
         quote: quote_key,
         quote_id,
-        seller: ctx.accounts.seller.key(),
+        seller,
         buyer,
-        bond_mint: ctx.accounts.bond_mint.key(),
-        cash_mint: ctx.accounts.cash_mint.key(),
+        bond_mint,
+        cash_mint,
         bond_amount,
         cash_amount,
         expiry,
@@ -182,4 +155,90 @@ pub fn handle_create_quote<'info>(
     });
 
     Ok(())
+}
+
+/// The economic terms of a quote, shared by the onchain and signed-RFQ paths.
+pub struct QuoteParams {
+    pub quote_id: [u8; 32],
+    pub buyer: Pubkey,
+    pub bond_amount: u64,
+    pub cash_amount: u64,
+    pub expiry: i64,
+    pub settlement_mode: SettlementMode,
+}
+
+/// Validate the economic terms and compute the binding hash.
+///
+/// Factored out so `create_quote` and `create_quote_signed` cannot drift apart.
+/// If the two paths validated differently, the signed-RFQ path would become a
+/// way to create quotes the direct path forbids.
+pub fn validate_and_hash(
+    params: &QuoteParams,
+    seller: &Pubkey,
+    bond_mint: &Pubkey,
+    cash_mint: &Pubkey,
+    cluster_domain: &[u8; 32],
+    now: i64,
+) -> Result<[u8; 32]> {
+    require!(params.bond_amount > 0, VeilError::ZeroBondAmount);
+    require!(
+        params.settlement_mode == SettlementMode::ConfidentialCash || params.cash_amount > 0,
+        VeilError::ZeroCashAmount
+    );
+    require_keys_neq!(*seller, params.buyer, VeilError::SelfDealing);
+    require_keys_neq!(*bond_mint, *cash_mint, VeilError::IdenticalMints);
+
+    require!(params.expiry > now, VeilError::ExpiryInPast);
+    let ttl = math::sub_i64(params.expiry, now)?;
+    require!(ttl >= MIN_QUOTE_TTL_SECONDS, VeilError::ExpiryTooSoon);
+    require!(ttl <= MAX_QUOTE_TTL_SECONDS, VeilError::ExpiryTooDistant);
+
+    require!(
+        params.settlement_mode == SettlementMode::Public,
+        VeilError::ConfidentialNotImplemented
+    );
+
+    Ok(compute_terms_hash(&TermsInput {
+        program_id: &crate::ID,
+        cluster_domain,
+        quote_id: &params.quote_id,
+        seller,
+        buyer: &params.buyer,
+        bond_mint,
+        cash_mint,
+        bond_amount: params.bond_amount,
+        cash_amount: params.cash_amount,
+        cash_commitment: &[0u8; 64],
+        expiry: params.expiry,
+        settlement_mode: params.settlement_mode,
+    }))
+}
+
+/// Populate a freshly created `Quote`. Shared by both creation paths.
+#[allow(clippy::too_many_arguments)]
+pub fn write_quote(
+    quote: &mut Quote,
+    params: &QuoteParams,
+    seller: Pubkey,
+    bond_mint: Pubkey,
+    cash_mint: Pubkey,
+    terms_hash: [u8; 32],
+    now: i64,
+    bump: u8,
+) {
+    quote.version = QUOTE_SCHEMA_VERSION;
+    quote.quote_id = params.quote_id;
+    quote.seller = seller;
+    quote.buyer = params.buyer;
+    quote.bond_mint = bond_mint;
+    quote.cash_mint = cash_mint;
+    quote.bond_amount = params.bond_amount;
+    quote.cash_amount = params.cash_amount;
+    quote.cash_commitment = [0u8; 64];
+    quote.expiry = params.expiry;
+    quote.created_at = now;
+    quote.status = QuoteStatus::Created;
+    quote.settlement_mode = params.settlement_mode;
+    quote.terms_hash = terms_hash;
+    quote.bump = bump; // INV-11
 }

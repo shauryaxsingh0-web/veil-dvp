@@ -34,6 +34,8 @@ solana-sha256-hasher = { workspace = true }
 # mint — see programs/veil-settlement/src/token_cpi.rs for the full explanation.
 spl-token-2022-interface = { workspace = true }
 spl-transfer-hook-interface = { workspace = true }
+solana-instructions-sysvar = { workspace = true }
+solana-sdk-ids = { workspace = true }
 
 [dev-dependencies]
 litesvm = { workspace = true }

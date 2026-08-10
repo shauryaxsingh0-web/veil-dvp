@@ -20,6 +20,7 @@ solana-message = { workspace = true }
 solana-transaction = { workspace = true }
 spl-token-2022-interface = { workspace = true }
 spl-transfer-hook-interface = { workspace = true }
+solana-sdk-ids = { workspace = true }
 spl-associated-token-account-interface = { workspace = true }
 
 # `no-entrypoint` strips the BPF entrypoint symbol so the program crates can be
@@ -69,3 +70,11 @@ path = "integration/lifecycle.rs"
 [[test]]
 name = "adversarial_lifecycle"
 path = "adversarial/lifecycle.rs"
+
+[[test]]
+name = "integration_rfq"
+path = "integration/rfq.rs"
+
+[[test]]
+name = "adversarial_rfq"
+path = "adversarial/rfq.rs"

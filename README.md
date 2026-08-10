@@ -53,7 +53,7 @@ Veil DvP adds the three things a real settlement system needs on top of that:
 | M0 Foundation | ✅ Complete — programs build, 17 tests |
 | M1 Public DvP spine | ✅ Complete — atomic two-leg settlement |
 | M2 Eligibility + lifecycle | ✅ Complete — Token-2022 transfer hook, full quote lifecycle, **86 tests** |
-| M3 Quote integrity | 🔵 In progress |
+| M3 Quote integrity | ✅ Complete — Ed25519-signed offchain RFQ, **104 tests** |
 | M4 Confidential · M5 Product · M6 Release | ⬜ |
 
 Full detail in [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -107,7 +107,7 @@ anchor build
 cargo test --workspace
 ```
 
-Expected: two `.so` artifacts, two IDLs, **86 passing tests**.
+Expected: two `.so` artifacts, two IDLs, **104 passing tests**.
 
 ### 4. Verify your versions
 
@@ -144,6 +144,7 @@ anchor-cli 1.1.2 · node v26.4.0.
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System map, PDA map, settlement sequence, why escrow over delegates |
 | [`docs/SECURITY_INVARIANTS.md`](docs/SECURITY_INVARIANTS.md) | The 18 invariants, their enforcing code and proving tests |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Milestones and risk register |
+| [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) | What the system does **not** do |
 | [`CLAUDE.md`](CLAUDE.md) | Working context, commands, version traps |
 
 ---

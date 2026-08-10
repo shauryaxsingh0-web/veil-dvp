@@ -392,6 +392,42 @@ impl Dvp {
             .is_some_and(|a| !a.data.is_empty())
     }
 
+    /// The terms hash for the standard demo quote.
+    pub fn demo_terms_hash(&self, quote_id: &[u8; 32], expiry: i64) -> [u8; 32] {
+        crate::rfq::terms_hash(
+            quote_id,
+            &self.seller.pubkey(),
+            &self.buyer.pubkey(),
+            &self.bond_mint,
+            &self.cash_mint,
+            QUOTE_BONDS,
+            QUOTE_CASH,
+            expiry,
+            &TEST_CLUSTER_DOMAIN,
+        )
+    }
+
+    /// Create a quote via the signed-RFQ path with a canonical signature.
+    pub fn create_quote_signed(&mut self, quote_id: [u8; 32]) -> TxResult {
+        let expiry = self.env.now() + DEFAULT_TTL;
+        let hash = self.demo_terms_hash(&quote_id, expiry);
+        let seller = self.seller.insecure_clone();
+        let verify = crate::rfq::ed25519_verify_ix(&seller, &hash);
+        let create = crate::rfq::create_quote_signed_ix(
+            &seller.pubkey(),
+            &self.bond_mint,
+            &self.cash_mint,
+            &self.seller_bond,
+            quote_id,
+            self.buyer.pubkey(),
+            QUOTE_BONDS,
+            QUOTE_CASH,
+            expiry,
+            self.bond_extras(&seller.pubkey(), &quote_pda(&seller.pubkey(), &quote_id)),
+        );
+        self.env.send(&[verify, create], &seller, &[])
+    }
+
     pub fn read_config(&self) -> Config {
         use anchor_lang::AccountDeserialize;
         let acct = self.env.svm.get_account(&config_pda()).expect("no config");

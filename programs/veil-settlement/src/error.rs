@@ -50,6 +50,24 @@ pub enum VeilError {
     #[msg("Beneficiary does not match the party that funded this vault")]
     WrongBeneficiary,
 
+    // -- Offchain RFQ signature (INV-03, INV-21) --------------------------
+    #[msg("Instructions sysvar account is not the canonical one")]
+    InvalidInstructionsSysvar,
+    #[msg("No Ed25519 verification instruction immediately precedes this one")]
+    MissingSignatureVerification,
+    #[msg("Preceding instruction is not the native Ed25519 program")]
+    WrongSignatureVerificationProgram,
+    #[msg("Ed25519 instruction must verify exactly one signature")]
+    ExpectedExactlyOneSignature,
+    #[msg("Ed25519 instruction references data in another instruction")]
+    SignatureNotSelfContained,
+    #[msg("Ed25519 instruction data is malformed or non-canonical")]
+    SignatureVerificationMalformed,
+    #[msg("Signed public key is not the seller")]
+    SignatureSignerMismatch,
+    #[msg("Signed message does not equal the quote terms hash")]
+    SignatureMessageMismatch,
+
     // -- Terms binding (INV-03) -------------------------------------------
     #[msg("Recomputed terms hash does not match the hash stored on the quote")]
     TermsHashMismatch,

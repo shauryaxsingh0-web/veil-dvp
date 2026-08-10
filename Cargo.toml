@@ -31,6 +31,11 @@ spl-discriminator = "0.5.2"
 spl-pod = "0.7.3"
 spl-token-2022-interface = "2.1.0"
 
+# Ed25519 RFQ verification (M3): instruction-sysvar introspection and the
+# native Ed25519 program id. Anchor 1.x's `solana_program` shim exposes neither.
+solana-instructions-sysvar = "3.0.1"
+solana-sdk-ids = "3.1.0"
+
 # Test-only.
 #
 # These are caret ranges, not exact pins, on purpose: the solana-* crates are a
@@ -38,7 +43,10 @@ spl-token-2022-interface = "2.1.0"
 # so exact pins here produce unsatisfiable resolutions (litesvm 0.10 wants
 # solana-keypair ^3.1, an `=3.0.1` pin deadlocks it). Reproducibility comes from
 # the committed Cargo.lock instead, which is the correct tool for the job.
-litesvm = "0.10.0"
+# `precompiles` is required for the Ed25519 signature-verification program
+# (M3). Without it LiteSVM never registers the precompile and any transaction
+# containing one fails with `InvalidProgramForExecution`.
+litesvm = { version = "0.10.0", features = ["precompiles"] }
 # Instruction builders for constructing mock Token-2022 assets in tests. These
 # are the same *-interface crates anchor-spl 1.1.2 builds on, so there is no
 # second copy of the token types in the dependency graph.

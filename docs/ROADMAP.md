@@ -15,7 +15,7 @@ section beats a half-working confidential system that cannot be demonstrated.
 | **M0** Foundation | Env verified, deps pinned, repo scaffolded, specs written, programs build, test runner works, CI | ✅ **Complete** |
 | **M1** Public DvP spine | Mock tokens, quote lifecycle, atomic two-leg settlement, conservation + replay + rollback tests | 🟢 **Core complete** (close_quote + expire_quote outstanding) |
 | **M2** Eligibility + lifecycle gate | Token-2022 bond, registry, transfer hook, approve/revoke/expire, substitution tests, full quote lifecycle, quarantine | ✅ **Complete** — 86 tests |
-| **M3** Quote integrity | Terms hash, nonce, domain separation, offchain signed RFQ, adversarial tests | ⬜ |
+| **M3** Quote integrity | Terms hash, nonce, domain separation, offchain signed RFQ, adversarial tests | ✅ **Complete** — 104 tests |
 | **M4** Confidential settlement | Confidential accounts, proofs, confidential cash leg, pending balances, invalid-proof tests | ⬜ |
 | **M5** Product | Frontend, seed/demo scripts, receipts, attack lab, error handling | ⬜ |
 | **M6** Hardening and release | Full suite, fuzz/property tests, dependency + secret review, compute/size measurements, devnet deploy, docs, demo video | ⬜ |
@@ -162,13 +162,42 @@ rebuilt and the LiteSVM suite, which loads `target/deploy/*.so` directly, passes
 
 ---
 
-## M3 — Quote integrity ⬜
+## M3 — Quote integrity ✅
 
-- [ ] Offchain RFQ: seller signs `terms_hash` with Ed25519
-- [ ] Onchain verification via the **Ed25519 native program** + instruction-sysvar
-      introspection (no homemade crypto)
-- [ ] Tests: signature for different terms, replayed signature, wrong cluster
-      domain, wrong program id, expired quote, duplicate nonce
+Completed 2026-08-10. **104 tests passing.**
+
+- [x] `create_quote_signed` — offchain seller-signed RFQ
+- [x] Native **Ed25519 precompile** verification (no homemade cryptography)
+- [x] Instruction-sysvar introspection, deterministic relative position
+- [x] Binds seller, buyer, both mints, both amounts, expiry, nonce, quote
+      version, program ID and configured cluster domain
+- [x] Rejects missing, reordered, malformed and unrelated verification
+      instructions
+- [x] 16 adversarial tests + 2 controls
+- [x] `create_quote` preserved and **labelled** as the manual/demo path
+
+### The attack this milestone is really about
+
+An Ed25519 precompile instruction can name a *different* instruction as the
+source of its public key, signature or message. A program that naively reads the
+bytes at `message_data_offset` would conclude something was signed that never
+was. `rfq.rs` requires all three `*_instruction_index` fields to be `u16::MAX`
+(self-contained) and pins the canonical offsets. Tested by
+`a_signature_referencing_another_instruction_fails`.
+
+### Findings
+
+- **LiteSVM gates precompiles behind a cargo feature.** Without
+  `features = ["precompiles"]` any transaction containing an Ed25519 instruction
+  fails with `InvalidProgramForExecution` and the program never runs.
+- A precompile signer is **not** a transaction signer — the signature lives in
+  instruction data. That is precisely why the program must check *whose* key is
+  in the precompile instruction rather than trusting the transaction's signers.
+
+### Honest limitation
+
+The seller must still sign the transaction, because escrowing the bond moves
+their own tokens. See `docs/LIMITATIONS.md`.
 
 ---
 

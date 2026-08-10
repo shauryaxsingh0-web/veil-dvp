@@ -1,10 +1,10 @@
 # Veil DvP — Security Invariants
 
-These twenty invariants are **acceptance conditions**, not aspirations.
+These twenty-one invariants are **acceptance conditions**, not aspirations.
 
 Rules of engagement:
 
-1. Every invariant has an ID, `INV-01` … `INV-20`.
+1. Every invariant has an ID, `INV-01` … `INV-21`.
 2. Every invariant names the code that enforces it and the test that proves it.
 3. **An invariant with no passing test is not implemented.** The status column may not read
    `✅ Enforced` until a test has been executed and observed to pass.
@@ -19,7 +19,7 @@ function does **not** mean quote terms are enforced — it means the hash is
 injective. The invariant is only `✅` when an end-to-end test shows the *attack*
 failing against the real program.
 
-**Last verified:** 2026-08-10, M2 + lifecycle gate. `cargo test --workspace` → **86 passed, 0 failed**, against bytecode from a fully clean SBF rebuild.
+**Last verified:** 2026-08-10, M3. `cargo test --workspace` → **104 passed, 0 failed**, against bytecode from a fully clean SBF rebuild.
 `cargo fmt --check` and `cargo clippy -D warnings` both clean.
 
 ---
@@ -399,6 +399,39 @@ authorised quarantine path.
 
 ---
 
+## INV-21 — Offchain quote authenticity
+
+> A quote created from an offchain RFQ must carry a genuine Ed25519 signature by
+> the seller over **exactly** the terms being created, bound to this program and
+> this cluster.
+
+**Mechanism.** No homemade cryptography. The runtime's native Ed25519 precompile
+verifies the signature as a condition of the transaction being accepted at all;
+the program's job is to prove the precompile verified *the right thing*:
+
+1. the instruction **immediately preceding** this one is the native Ed25519
+   program (deterministic relative position);
+2. it verifies **exactly one** signature;
+3. all three `*_instruction_index` fields are `u16::MAX` — self-contained — so
+   the bytes read are the bytes verified. Without this, a precompile instruction
+   could verify a signature over a message living in a *different* instruction;
+4. the offsets are the canonical layout;
+5. the public key equals the seller and the message equals the recomputed
+   `terms_hash`.
+
+**Enforced in:** `programs/veil-settlement/src/rfq.rs`,
+`instructions/create_quote_signed.rs`
+**Proven by:** `tests/adversarial/rfq.rs` — 16 tests: missing verification,
+verification after the quote, verification not immediately preceding, unrelated
+program, modified terms, wrong signer, wrong cluster domain, wrong program
+deployment, wrong nonce, substituted mint, cross-instruction reference,
+multi-signature, non-canonical offsets, signature replay, duplicate quote id,
+expired expiry. Control: `tests/integration/rfq.rs`.
+
+**Status:** ✅ Enforced
+
+---
+
 ## Traceability matrix
 
 | Invariant | Program code | Test file | Status | What is actually proven today |
@@ -420,6 +453,7 @@ authorised quarantine path.
 | INV-15 Upgrade transparency | docs + UI | `scripts/verify-deployment.ts` | ⬜ | Not started (M6). |
 | INV-19 Safe terminal path | `expire_quote`, `reclaim_escrow`, `close_quote`, quarantine | `integration/lifecycle.rs` | ✅ | Every reachable state has a proven route that returns assets and closes the quote, including the compliance-deadlock case. |
 | INV-20 Quarantine grants no claim | `quarantine_escrow.rs`, `release_quarantine.rs` | `adversarial/lifecycle.rs` | ✅ | Admin cannot choose the beneficiary, the destination, or withdraw. Nine adversarial tests. |
+| INV-21 Offchain quote authenticity | `rfq.rs`, `create_quote_signed.rs` | `adversarial/rfq.rs` | ✅ | Native Ed25519 precompile + instruction-sysvar introspection. 16 adversarial cases including the cross-instruction reference attack. |
 
 **Thirteen invariants are now enforced with adversarial evidence** (INV-01, 02,
 04, 05, 06, 07, 09, 13, 14, 16, 17, 18, 19, 20 — with INV-17 carrying a

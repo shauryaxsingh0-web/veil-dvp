@@ -17,9 +17,9 @@ system for tokenized financial assets on Solana.
 **Educational devnet prototype for a Solana Hacker House London application.
 Deadline 2026-08-31. Unaudited. Mock assets only. Never mainnet.**
 
-**Current milestone: M3 — quote integrity.** M0, M1, M2 and the lifecycle gate
-complete (see `docs/ROADMAP.md`). **86 tests passing**, fmt and clippy clean,
-verified against a fully clean SBF rebuild.
+**Current milestone: M4 — confidential settlement.** M0–M3 complete (see
+`docs/ROADMAP.md`). **104 tests passing**, fmt and clippy clean, verified against
+a fully clean SBF rebuild. Known gaps: `docs/LIMITATIONS.md`.
 
 ---
 
@@ -144,6 +144,8 @@ Escrow vaults, not delegates — see `docs/ARCHITECTURE.md` §5.
 | `anchor_spl::token_interface::transfer_checked` works with a hook mint | **No.** It builds a fixed 4-account instruction and ignores `remaining_accounts`. Use `programs/veil-settlement/src/token_cpi.rs`. |
 | Token-2022 forwards extra accounts blindly to the hook | **No.** v10 resolves the ELAM itself and rejects a mismatch with `AccountResolutionError::IncorrectAccount` (2724315840) *before* calling the hook. |
 | `mint_to` triggers the transfer hook | **No.** Only `Transfer`/`TransferChecked` do. |
+| LiteSVM runs Ed25519/secp precompiles out of the box | **No.** Needs `litesvm = { features = ["precompiles"] }`, else `InvalidProgramForExecution`. |
+| An Ed25519 precompile signer is a transaction signer | **No.** The signature is in instruction data. Check the key *inside* the precompile instruction. |
 | `cargo check` catches everything `anchor build` does | **No.** The `#[program]` macro gates (e.g. `init_if_needed` requiring its feature) only fire under `anchor build`. Always build before believing a green check. |
 | LiteSVM re-uses a blockhash safely | A byte-identical transaction gets a byte-identical signature and is rejected as `AlreadyProcessed` before reaching the program. `TestEnv::send` advances the blockhash every call. |
 | `anchor build` warns about LTO / dual crate types / undefined syscalls | **Not in this repo.** A fully clean SBF rebuild emits zero warnings — see `docs/ROADMAP.md` "Build-warning investigation". |
@@ -155,7 +157,7 @@ Read generated templates and crate sources instead.
 
 ## Security invariants
 
-Twenty, `INV-01`…`INV-20`, in `docs/SECURITY_INVARIANTS.md`. **An invariant
+Twenty-one, `INV-01`…`INV-21`, in `docs/SECURITY_INVARIANTS.md`. **An invariant
 without a passing test is not implemented** — do not mark one `✅ Enforced`
 until a test has been executed and observed to pass.
 

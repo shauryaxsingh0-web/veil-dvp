@@ -28,6 +28,7 @@ use solana_transaction::versioned::VersionedTransaction;
 
 pub mod dvp;
 pub mod hook;
+pub mod rfq;
 
 pub use spl_associated_token_account_interface::address::get_associated_token_address_with_program_id;
 
