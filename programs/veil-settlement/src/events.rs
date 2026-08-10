@@ -66,3 +66,44 @@ pub struct QuoteCancelled {
     pub bond_refunded: u64,
     pub cancelled_at: i64,
 }
+
+#[event]
+pub struct QuoteExpired {
+    pub quote: Pubkey,
+    pub expired_at: i64,
+}
+
+#[event]
+pub struct EscrowReclaimed {
+    pub quote: Pubkey,
+    pub claimant: Pubkey,
+    pub mint: Pubkey,
+    pub amount: u64,
+}
+
+/// Emitted when a stranded escrow is moved to quarantine.
+///
+/// Deliberately records the beneficiary, because the whole point of quarantine
+/// is that the assets remain the beneficiary's claim and the administrator
+/// never acquires one.
+#[event]
+pub struct EscrowQuarantined {
+    pub quote: Pubkey,
+    pub beneficiary: Pubkey,
+    pub mint: Pubkey,
+    pub amount: u64,
+    pub quarantined_at: i64,
+}
+
+#[event]
+pub struct QuarantineReleased {
+    pub beneficiary: Pubkey,
+    pub mint: Pubkey,
+    pub amount: u64,
+}
+
+#[event]
+pub struct QuoteClosed {
+    pub quote: Pubkey,
+    pub seller: Pubkey,
+}

@@ -23,6 +23,9 @@ dist
 *.tsbuildinfo
 .vercel
 
+# ---- Local agent/editor state (machine-specific, not project config) ----
+.claude/settings.local.json
+
 # ---- OS / editor ----
 .DS_Store
 .idea

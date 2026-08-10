@@ -14,7 +14,7 @@ section beats a half-working confidential system that cannot be demonstrated.
 |---|---|---|
 | **M0** Foundation | Env verified, deps pinned, repo scaffolded, specs written, programs build, test runner works, CI | ✅ **Complete** |
 | **M1** Public DvP spine | Mock tokens, quote lifecycle, atomic two-leg settlement, conservation + replay + rollback tests | 🟢 **Core complete** (close_quote + expire_quote outstanding) |
-| **M2** Eligibility | Token-2022 bond, registry, transfer hook, approve/revoke/expire, substitution tests | ✅ **Complete** — 62 tests |
+| **M2** Eligibility + lifecycle gate | Token-2022 bond, registry, transfer hook, approve/revoke/expire, substitution tests, full quote lifecycle, quarantine | ✅ **Complete** — 86 tests |
 | **M3** Quote integrity | Terms hash, nonce, domain separation, offchain signed RFQ, adversarial tests | ⬜ |
 | **M4** Confidential settlement | Confidential accounts, proofs, confidential cash leg, pending balances, invalid-proof tests | ⬜ |
 | **M5** Product | Frontend, seed/demo scripts, receipts, attack lab, error handling | ⬜ |
@@ -31,7 +31,7 @@ Completed 2026-08-10. Evidence:
   Node 26.4.0, npm 11.17.0.
 - Both programs compile: `veil_settlement.so` (161 KB), `eligibility_hook.so` (200 KB).
 - IDLs generate for both.
-- **16 tests pass**: 13 unit + 3 LiteSVM integration against real bytecode.
+- **17 tests pass**: 14 unit + 3 LiteSVM integration against real bytecode.
 - Specs written: `MASTER_SPEC.md`, `ARCHITECTURE.md`, `SECURITY_INVARIANTS.md`,
   this file, `CLAUDE.md`.
 
@@ -57,8 +57,8 @@ The vertical slice that must survive everything else. **36 tests passing.**
 - [x] Tests: happy path, exact final balances, conservation, replay, rollback (both
       orderings), expiry, wrong signer ×3, wrong destination ×2, substituted mint,
       duplicate nonce, double acceptance, lifecycle guards
-- [ ] `expire_quote` — unwind an accepted quote after expiry, refunding **both** vaults
-- [ ] `close_quote` — reclaim rent from settled quotes (INV-14 is 🟠 until this lands)
+- [x] `expire_quote` — completed in the M2 lifecycle gate
+- [x] `close_quote` — completed in the M2 lifecycle gate
 
 **Exit criterion — met.** A LiteSVM test settles 100 VBILL against 95,000 VUSD,
 both balances reconcile exactly, and a forced transaction failure leaves every
@@ -108,11 +108,57 @@ Completed 2026-08-10. **62 tests passing** (was 36 at M1); fmt and clippy clean.
    than claimed as independent evidence.
 5. `mint_to` does **not** invoke a transfer hook — only `Transfer`/`TransferChecked` do.
 
+### Lifecycle gate (closed before starting M3)
+
+Five instructions completed the quote lifecycle and resolved the compliance
+deadlock M2 introduced:
+
+| Instruction | Authority | Purpose |
+|---|---|---|
+| `expire_quote` | permissionless | Status only, **moves no tokens**, so it always succeeds |
+| `reclaim_escrow` | the funder of that vault | Withdraw own escrow, close the vault |
+| `quarantine_escrow` | protocol admin | Relocate an escrow compliance will not release, so the quote can close |
+| `release_quarantine` | the beneficiary | Withdraw quarantined assets — still hook-gated |
+| `close_quote` | seller | Close a terminal quote whose vaults are already closed |
+
+**The deadlock.** A seller who escrows bonds and is then revoked cannot receive
+their own refund — the hook correctly refuses it — so the bonds and the quote's
+rent would be stranded forever.
+
+**The resolution, and why it is not an administrator backdoor.** Expiry was
+split from withdrawal so the state machine's liveness never depends on the
+compliance policy. Quarantine then relocates the assets to a PDA derived from
+`(mint, beneficiary)` where the beneficiary is **recomputed from the quote**, not
+chosen. The administrator cannot pick the beneficiary, cannot pick the
+destination, and cannot withdraw. Release requires the beneficiary's signature
+and still passes through the transfer hook, so a permanently revoked party never
+receives the asset — which is the correct outcome for a restricted security.
+
 ### Not done in M2
 
 - Substituted *token program* test (INV-08 stays 🟠).
-- `expire_quote` / `close_quote` remain outstanding from M1 (INV-14 stays 🟠).
 - Devnet verification: everything so far is LiteSVM with Token-2022 v10.
+- Quarantine is only exercised for the bond leg; the cash leg has no hook, so
+  its refund cannot deadlock, but the instruction supports it and is untested
+  there.
+
+### Build-warning investigation
+
+Requested explicitly, so here is the evidence rather than a dismissal. A fully
+clean SBF rebuild (`rm -rf target/sbpf-solana-solana target/deploy/*.so &&
+anchor build`) recompiles all 96 units and emits **zero warnings** — no dual
+crate-type warning, no LTO warning, no undefined-syscall warning. The only lines
+matching `syscall` are the crate *names* `solana-define-syscall`.
+
+There is one real observation behind that name: **three versions of
+`solana-define-syscall` (3.0.0, 4.0.1, 5.2.0) coexist** in the graph, pulled in
+by different solana-* families. That is duplication, not breakage — each is
+compiled into the units that ask for it, and syscall symbols resolve at the SBF
+loader level against the runtime, not across crate versions.
+
+Proof the freshly built bytecode executes the affected paths: the artifacts were
+rebuilt and the LiteSVM suite, which loads `target/deploy/*.so` directly, passes
+86/86 including every token-CPI and transfer-hook path.
 
 ---
 

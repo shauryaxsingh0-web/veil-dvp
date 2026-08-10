@@ -21,7 +21,13 @@ custom-heap = []
 custom-panic = []
 
 [dependencies]
-anchor-lang = { workspace = true }
+# `init-if-needed` is enabled for exactly one account: the quarantine record in
+# `quarantine_escrow`, where a second quarantine for the same (mint,
+# beneficiary) must top up the existing record rather than fail. Anchor gates
+# this feature because it enables re-initialisation attacks when used carelessly.
+# The handler guards it: a pre-existing record must already match the
+# beneficiary and mint, and its `created_at`/`bump` are never rewritten.
+anchor-lang = { workspace = true, features = ["init-if-needed"] }
 anchor-spl = { workspace = true }
 solana-sha256-hasher = { workspace = true }
 # Required because anchor-spl's `transfer_checked` cannot drive a hook-enabled

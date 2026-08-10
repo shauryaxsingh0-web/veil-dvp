@@ -50,9 +50,11 @@ Veil DvP adds the three things a real settlement system needs on top of that:
 
 | Milestone | Status |
 |---|---|
-| M0 Foundation | ✅ Complete — programs build, 16 tests pass |
-| M1 Public DvP spine | 🔵 In progress |
-| M2 Eligibility · M3 Quote integrity · M4 Confidential · M5 Product · M6 Release | ⬜ |
+| M0 Foundation | ✅ Complete — programs build, 17 tests |
+| M1 Public DvP spine | ✅ Complete — atomic two-leg settlement |
+| M2 Eligibility + lifecycle | ✅ Complete — Token-2022 transfer hook, full quote lifecycle, **86 tests** |
+| M3 Quote integrity | 🔵 In progress |
+| M4 Confidential · M5 Product · M6 Release | ⬜ |
 
 Full detail in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
@@ -105,7 +107,7 @@ anchor build
 cargo test --workspace
 ```
 
-Expected at M0: two `.so` artifacts, two IDLs, **16 passing tests**.
+Expected: two `.so` artifacts, two IDLs, **86 passing tests**.
 
 ### 4. Verify your versions
 
@@ -140,7 +142,7 @@ anchor-cli 1.1.2 · node v26.4.0.
 |---|---|
 | [`docs/MASTER_SPEC.md`](docs/MASTER_SPEC.md) | Authoritative specification: assets, programs, quote integrity, pinned versions |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System map, PDA map, settlement sequence, why escrow over delegates |
-| [`docs/SECURITY_INVARIANTS.md`](docs/SECURITY_INVARIANTS.md) | The 15 invariants, their enforcing code and proving tests |
+| [`docs/SECURITY_INVARIANTS.md`](docs/SECURITY_INVARIANTS.md) | The 18 invariants, their enforcing code and proving tests |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Milestones and risk register |
 | [`CLAUDE.md`](CLAUDE.md) | Working context, commands, version traps |
 
@@ -148,7 +150,7 @@ anchor-cli 1.1.2 · node v26.4.0.
 
 ## Security invariants
 
-Fifteen non-negotiable properties, each mapped to enforcing code and a proving
+Eighteen non-negotiable properties, each mapped to enforcing code and a proving
 test. An invariant with no passing test is not considered implemented.
 
 Find every enforcement site:
@@ -157,12 +159,14 @@ Find every enforcement site:
 rg "INV-0" programs/
 ```
 
-The four that shape most of the design:
+The six that shape most of the design:
 
 - **INV-01 Atomicity** — the bond cannot move without payment, or payment without the bond.
 - **INV-03 Exact terms** — executed trade must match the accepted quote exactly.
 - **INV-06 Single execution** — a quote settles at most once.
 - **INV-14 No hidden custody** — the program never holds more authority than the trade requires.
+- **INV-16 Non-bypassability** — eligibility is enforced by the asset itself; calling Token-2022 directly still triggers it.
+- **INV-18 Escrow does not launder eligibility** — and the administrator's quarantine path grants no claim on the assets.
 
 ---
 

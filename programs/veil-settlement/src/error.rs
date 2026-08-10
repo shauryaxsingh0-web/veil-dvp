@@ -35,6 +35,20 @@ pub enum VeilError {
     ExpiryTooDistant,
     #[msg("Quote is already bound to a different buyer")]
     BuyerAlreadyBound,
+    #[msg("Quote is not in a terminal state")]
+    QuoteNotTerminal,
+    #[msg("Signer did not fund this vault and cannot reclaim it")]
+    NotVaultFunder,
+    #[msg("Escrow vaults must be emptied and closed before the quote can be closed")]
+    VaultStillOpen,
+    #[msg("Vault holds no balance to quarantine")]
+    NothingToQuarantine,
+    #[msg("Signer is not the beneficiary of this quarantine")]
+    NotQuarantineBeneficiary,
+    #[msg("Quarantine holds no balance")]
+    QuarantineEmpty,
+    #[msg("Beneficiary does not match the party that funded this vault")]
+    WrongBeneficiary,
 
     // -- Terms binding (INV-03) -------------------------------------------
     #[msg("Recomputed terms hash does not match the hash stored on the quote")]

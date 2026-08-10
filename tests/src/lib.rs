@@ -144,6 +144,16 @@ impl TestEnv {
         payer: &Keypair,
         extra_signers: &[&Keypair],
     ) -> Result<(), Box<FailedTransactionMetadata>> {
+        // Advance the blockhash before every send.
+        //
+        // A byte-identical transaction produces a byte-identical signature, and
+        // the runtime rejects the duplicate with `AlreadyProcessed` before it
+        // ever reaches a program. That is a real runtime property, but it is not
+        // one these tests are about — and several tests deliberately re-send an
+        // identical instruction to show that *only the policy state* changed.
+        // Advancing here keeps that pattern honest: the program still sees the
+        // second call and still gets to reject it on its own terms.
+        self.svm.expire_blockhash();
         let blockhash = self.svm.latest_blockhash();
         let msg = Message::new_with_blockhash(ixs, Some(&payer.pubkey()), &blockhash);
 

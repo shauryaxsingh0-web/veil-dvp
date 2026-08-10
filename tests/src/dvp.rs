@@ -19,8 +19,8 @@ use solana_keypair::Keypair;
 use solana_signer::Signer;
 
 use veil_settlement::{
-    constants::{CONFIG_SEED, QUOTE_SEED, VAULT_SEED},
-    state::{Config, Quote, SettlementMode},
+    constants::{CONFIG_SEED, QUARANTINE_SEED, QUOTE_SEED, VAULT_SEED},
+    state::{Config, Quarantine, Quote, SettlementMode},
 };
 
 use crate::{token_2022_id, TestEnv, TEST_CLUSTER_DOMAIN};
@@ -62,6 +62,20 @@ pub fn vault_pda(quote: &Pubkey, mint: &Pubkey) -> Pubkey {
         &veil_settlement::ID,
     )
     .0
+}
+
+pub fn quarantine_pda(mint: &Pubkey, beneficiary: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[QUARANTINE_SEED, mint.as_ref(), beneficiary.as_ref()],
+        &veil_settlement::ID,
+    )
+    .0
+}
+
+/// The quarantine's token account. Seeded with `VAULT_SEED` so the eligibility
+/// hook recognises it as a settlement escrow.
+pub fn quarantine_vault_pda(quarantine: &Pubkey, mint: &Pubkey) -> Pubkey {
+    vault_pda(quarantine, mint)
 }
 
 /// A fully seeded delivery-versus-payment scenario.
@@ -279,6 +293,103 @@ impl Dvp {
         let ix = crate::hook::revoke_participant_ix(&self.admin.pubkey(), &self.bond_mint, owner);
         let admin = self.admin.insecure_clone();
         self.env.send(&[ix], &admin, &[])
+    }
+
+    pub fn read_quarantine(&self, mint: &Pubkey, beneficiary: &Pubkey) -> Option<Quarantine> {
+        use anchor_lang::AccountDeserialize;
+        let key = quarantine_pda(mint, beneficiary);
+        let acct = self.env.svm.get_account(&key)?;
+        if acct.owner != veil_settlement::ID {
+            return None;
+        }
+        let mut data: &[u8] = &acct.data;
+        Quarantine::try_deserialize(&mut data).ok()
+    }
+
+    /// Balance held in quarantine for `(mint, beneficiary)`, if any.
+    pub fn quarantined_balance(&self, mint: &Pubkey, beneficiary: &Pubkey) -> Option<u64> {
+        let q = quarantine_pda(mint, beneficiary);
+        self.env.balance_opt(&quarantine_vault_pda(&q, mint))
+    }
+
+    pub fn expire(&mut self, quote_id: [u8; 32]) -> TxResult {
+        let cranker = self.env.actor(1);
+        let ix = expire_quote_ix(&cranker.pubkey(), &self.quote_key(&quote_id));
+        self.env.send(&[ix], &cranker, &[])
+    }
+
+    /// Seller reclaims the bond vault.
+    pub fn reclaim_bond(&mut self, quote_id: [u8; 32]) -> TxResult {
+        let ix = reclaim_escrow_ix(
+            &self.seller.pubkey(),
+            &self.quote_key(&quote_id),
+            &self.bond_mint,
+            &self.seller_bond,
+            self.bond_extras(&self.quote_key(&quote_id), &self.seller.pubkey()),
+        );
+        let seller = self.seller.insecure_clone();
+        self.env.send(&[ix], &seller, &[])
+    }
+
+    /// Buyer reclaims the cash vault. The cash mint has no hook.
+    pub fn reclaim_cash(&mut self, quote_id: [u8; 32]) -> TxResult {
+        let ix = reclaim_escrow_ix(
+            &self.buyer.pubkey(),
+            &self.quote_key(&quote_id),
+            &self.cash_mint,
+            &self.buyer_cash,
+            Vec::new(),
+        );
+        let buyer = self.buyer.insecure_clone();
+        self.env.send(&[ix], &buyer, &[])
+    }
+
+    /// Admin quarantines the bond vault for the seller.
+    pub fn quarantine_bond(&mut self, quote_id: [u8; 32]) -> TxResult {
+        let quote = self.quote_key(&quote_id);
+        let beneficiary = self.seller.pubkey();
+        let q = quarantine_pda(&self.bond_mint, &beneficiary);
+        let ix = quarantine_escrow_ix(
+            &self.admin.pubkey(),
+            &quote,
+            &self.bond_mint,
+            &beneficiary,
+            self.bond_extras(&quote, &q),
+        );
+        let admin = self.admin.insecure_clone();
+        self.env.send(&[ix], &admin, &[])
+    }
+
+    /// Seller releases their quarantined bonds.
+    pub fn release_bond_quarantine(&mut self) -> TxResult {
+        let beneficiary = self.seller.pubkey();
+        let q = quarantine_pda(&self.bond_mint, &beneficiary);
+        let ix = release_quarantine_ix(
+            &beneficiary,
+            &self.bond_mint,
+            &self.seller_bond,
+            self.bond_extras(&q, &beneficiary),
+        );
+        let seller = self.seller.insecure_clone();
+        self.env.send(&[ix], &seller, &[])
+    }
+
+    pub fn close(&mut self, quote_id: [u8; 32]) -> TxResult {
+        let ix = close_quote_ix(
+            &self.seller.pubkey(),
+            &self.quote_key(&quote_id),
+            &self.bond_mint,
+            &self.cash_mint,
+        );
+        let seller = self.seller.insecure_clone();
+        self.env.send(&[ix], &seller, &[])
+    }
+
+    pub fn quote_exists(&self, quote_id: [u8; 32]) -> bool {
+        self.env
+            .svm
+            .get_account(&self.quote_key(&quote_id))
+            .is_some_and(|a| !a.data.is_empty())
     }
 
     pub fn read_config(&self) -> Config {
@@ -524,5 +635,119 @@ pub fn cancel_quote_ix(
         .into_iter()
         .chain(extras)
         .collect::<Vec<_>>(),
+    )
+}
+
+pub fn expire_quote_ix(cranker: &Pubkey, quote: &Pubkey) -> Instruction {
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::ExpireQuote {}.data(),
+        veil_settlement::accounts::ExpireQuote {
+            cranker: *cranker,
+            quote: *quote,
+        }
+        .to_account_metas(None),
+    )
+}
+
+pub fn reclaim_escrow_ix(
+    claimant: &Pubkey,
+    quote: &Pubkey,
+    mint: &Pubkey,
+    destination: &Pubkey,
+    extras: Vec<AccountMeta>,
+) -> Instruction {
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::ReclaimEscrow {}.data(),
+        veil_settlement::accounts::ReclaimEscrow {
+            claimant: *claimant,
+            quote: *quote,
+            mint: *mint,
+            vault: vault_pda(quote, mint),
+            destination: *destination,
+            token_program: token_2022_id(),
+        }
+        .to_account_metas(None)
+        .into_iter()
+        .chain(extras)
+        .collect::<Vec<_>>(),
+    )
+}
+
+pub fn quarantine_escrow_ix(
+    admin: &Pubkey,
+    quote: &Pubkey,
+    mint: &Pubkey,
+    beneficiary: &Pubkey,
+    extras: Vec<AccountMeta>,
+) -> Instruction {
+    let quarantine = quarantine_pda(mint, beneficiary);
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::QuarantineEscrow {
+            beneficiary: *beneficiary,
+        }
+        .data(),
+        veil_settlement::accounts::QuarantineEscrow {
+            admin: *admin,
+            config: config_pda(),
+            quote: *quote,
+            mint: *mint,
+            vault: vault_pda(quote, mint),
+            quarantine,
+            quarantine_vault: quarantine_vault_pda(&quarantine, mint),
+            token_program: token_2022_id(),
+            system_program: system_program::ID,
+        }
+        .to_account_metas(None)
+        .into_iter()
+        .chain(extras)
+        .collect::<Vec<_>>(),
+    )
+}
+
+pub fn release_quarantine_ix(
+    beneficiary: &Pubkey,
+    mint: &Pubkey,
+    destination: &Pubkey,
+    extras: Vec<AccountMeta>,
+) -> Instruction {
+    let quarantine = quarantine_pda(mint, beneficiary);
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::ReleaseQuarantine {}.data(),
+        veil_settlement::accounts::ReleaseQuarantine {
+            beneficiary: *beneficiary,
+            mint: *mint,
+            quarantine,
+            quarantine_vault: quarantine_vault_pda(&quarantine, mint),
+            destination: *destination,
+            token_program: token_2022_id(),
+        }
+        .to_account_metas(None)
+        .into_iter()
+        .chain(extras)
+        .collect::<Vec<_>>(),
+    )
+}
+
+pub fn close_quote_ix(
+    seller: &Pubkey,
+    quote: &Pubkey,
+    bond_mint: &Pubkey,
+    cash_mint: &Pubkey,
+) -> Instruction {
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::CloseQuote {}.data(),
+        veil_settlement::accounts::CloseQuote {
+            seller: *seller,
+            config: config_pda(),
+            quote: *quote,
+            bond_vault: vault_pda(quote, bond_mint),
+            cash_vault: vault_pda(quote, cash_mint),
+        }
+        .to_account_metas(None),
     )
 }

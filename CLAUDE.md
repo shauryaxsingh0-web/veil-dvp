@@ -17,8 +17,9 @@ system for tokenized financial assets on Solana.
 **Educational devnet prototype for a Solana Hacker House London application.
 Deadline 2026-08-31. Unaudited. Mock assets only. Never mainnet.**
 
-**Current milestone: M3 — quote integrity.** M0, M1 and M2 complete (see `docs/ROADMAP.md`).
-**62 tests passing**, fmt and clippy clean.
+**Current milestone: M3 — quote integrity.** M0, M1, M2 and the lifecycle gate
+complete (see `docs/ROADMAP.md`). **86 tests passing**, fmt and clippy clean,
+verified against a fully clean SBF rebuild.
 
 ---
 
@@ -90,6 +91,8 @@ Two Anchor programs.
 vaults `["vault", quote, mint]`.
 `settle_public` emits **both** `transfer_checked` CPIs from **one instruction**,
 so Solana's transaction atomicity gives us DvP for free.
+Lifecycle: `expire_quote` (status only) · `reclaim_escrow` (funder withdraws) ·
+`quarantine_escrow` / `release_quarantine` (compliance deadlock) · `close_quote`.
 
 **`eligibility-hook`** is a Token-2022 transfer hook.
 `Registry["registry", mint]` · `Participant["participant", registry, owner]` ·
@@ -141,6 +144,9 @@ Escrow vaults, not delegates — see `docs/ARCHITECTURE.md` §5.
 | `anchor_spl::token_interface::transfer_checked` works with a hook mint | **No.** It builds a fixed 4-account instruction and ignores `remaining_accounts`. Use `programs/veil-settlement/src/token_cpi.rs`. |
 | Token-2022 forwards extra accounts blindly to the hook | **No.** v10 resolves the ELAM itself and rejects a mismatch with `AccountResolutionError::IncorrectAccount` (2724315840) *before* calling the hook. |
 | `mint_to` triggers the transfer hook | **No.** Only `Transfer`/`TransferChecked` do. |
+| `cargo check` catches everything `anchor build` does | **No.** The `#[program]` macro gates (e.g. `init_if_needed` requiring its feature) only fire under `anchor build`. Always build before believing a green check. |
+| LiteSVM re-uses a blockhash safely | A byte-identical transaction gets a byte-identical signature and is rejected as `AlreadyProcessed` before reaching the program. `TestEnv::send` advances the blockhash every call. |
+| `anchor build` warns about LTO / dual crate types / undefined syscalls | **Not in this repo.** A fully clean SBF rebuild emits zero warnings — see `docs/ROADMAP.md` "Build-warning investigation". |
 
 Most Solana tutorials predating ~April 2026 will not compile against this stack.
 Read generated templates and crate sources instead.
@@ -149,7 +155,7 @@ Read generated templates and crate sources instead.
 
 ## Security invariants
 
-Eighteen, `INV-01`…`INV-18`, in `docs/SECURITY_INVARIANTS.md`. **An invariant
+Twenty, `INV-01`…`INV-20`, in `docs/SECURITY_INVARIANTS.md`. **An invariant
 without a passing test is not implemented** — do not mark one `✅ Enforced`
 until a test has been executed and observed to pass.
 
@@ -165,6 +171,10 @@ The six that shape most design decisions:
 - **INV-18 Escrow does not launder eligibility** — vaults are recognised
   structurally as `PDA(["vault", owner, mint], settlement_program)`, and the
   exemption is one-sided: the counterparty must still be approved.
+- **INV-19 Safe terminal path** — expiry moves no tokens, so the state machine's
+  liveness never depends on the compliance policy.
+- **INV-20 Quarantine grants no claim** — the admin cannot choose the
+  beneficiary, the destination, or withdraw.
 
 ---
 

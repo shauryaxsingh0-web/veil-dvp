@@ -21,8 +21,18 @@ pub const CONFIG_SEED: &[u8] = b"config";
 pub const QUOTE_SEED: &[u8] = b"quote";
 
 /// Per-quote escrow vault: `["vault", quote, mint]`
+///
+/// Also used for the quarantine vault, `["vault", quarantine, mint]`. Reusing
+/// the seed is deliberate: the eligibility hook recognises a settlement escrow
+/// as `PDA(["vault", token_account.owner, mint], settlement_program)`, so a
+/// quarantine vault satisfies that predicate automatically and needs no
+/// special case in the hook.
 #[constant]
 pub const VAULT_SEED: &[u8] = b"vault";
+
+/// Per-(mint, beneficiary) quarantine record: `["quarantine", mint, beneficiary]`
+#[constant]
+pub const QUARANTINE_SEED: &[u8] = b"quarantine";
 
 // ---------------------------------------------------------------------------
 // Domain separation
@@ -41,6 +51,9 @@ pub const QUOTE_SCHEMA_VERSION: u8 = 1;
 
 /// Config schema version.
 pub const CONFIG_SCHEMA_VERSION: u8 = 1;
+
+/// Quarantine schema version.
+pub const QUARANTINE_SCHEMA_VERSION: u8 = 1;
 
 // ---------------------------------------------------------------------------
 // Economic bounds

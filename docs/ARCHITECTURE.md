@@ -264,6 +264,45 @@ hook would be a free eligibility oracle callable with arbitrary accounts.
 | A **compromised registry admin** | **Not defended.** The admin can approve anyone. This is a demo registry, not a governance system. |
 | A malicious `settlement_program` value at registry init | Not defended, but the field is immutable after init |
 
+## 7c. Quote lifecycle and the compliance deadlock
+
+```
+                       ┌──────── cancel_quote ────────┐
+                       │        (refunds bond)        │
+                       ▼                              │
+Created ──accept──> Accepted ──settle──> Settled      │
+   │                    │                   │         │
+   └──── expire_quote ──┴──> Expired        │         │
+        (status only, moves nothing)        │         │
+                    │                       │         │
+                    ▼                       ▼         ▼
+            ┌──────────────────────────────────────────────┐
+            │  reclaim_escrow  — the funder withdraws       │
+            │  (works at zero balance, closes the vault)    │
+            └───────────────┬──────────────────────────────┘
+                            │ blocked by the hook?
+                            ▼
+            ┌──────────────────────────────────────────────┐
+            │  quarantine_escrow (admin) → derived PDA      │
+            │  release_quarantine (beneficiary, hook-gated) │
+            └───────────────┬──────────────────────────────┘
+                            ▼
+                      close_quote  (rent back to seller)
+```
+
+**Why expiry moves no tokens.** The obvious design — expire and refund together
+— has a fatal property under a compliance hook: if either refund leg is vetoed,
+the whole instruction fails and the quote can never leave a non-terminal state.
+Liveness of the state machine would depend on the compliance policy, which is
+backwards. Splitting them means expiry always succeeds.
+
+**Why `close_quote` refuses while a vault is open.** Closing the quote destroys
+the `Quote` PDA, and that PDA *is* the vaults' authority. Close it first and the
+vaults become permanently unspendable — nothing could ever sign for them again.
+
+**The deadlock and its resolution** are covered in `docs/ROADMAP.md` under the
+lifecycle gate, and formalised as INV-19 and INV-20.
+
 ## 8. Confidential cash leg (Milestone 4)
 
 A confidential transfer replaces "the amount is a number in the account" with

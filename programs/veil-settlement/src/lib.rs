@@ -82,6 +82,37 @@ pub mod veil_settlement {
         instructions::cancel_quote::handle_cancel_quote(ctx)
     }
 
+    /// Mark an expired quote terminal. Permissionless, moves no tokens, and
+    /// therefore always succeeds — see `expire_quote.rs` for why that matters.
+    pub fn expire_quote(ctx: Context<ExpireQuote>) -> Result<()> {
+        instructions::expire_quote::handle_expire_quote(ctx)
+    }
+
+    /// Withdraw your own escrow from a terminal quote and close the vault.
+    pub fn reclaim_escrow<'info>(ctx: Context<'info, ReclaimEscrow<'info>>) -> Result<()> {
+        instructions::reclaim_escrow::handle_reclaim_escrow(ctx)
+    }
+
+    /// Admin-only: relocate an escrow the compliance policy will not let its
+    /// owner reclaim, so the quote can terminate. Grants the admin no claim.
+    pub fn quarantine_escrow<'info>(
+        ctx: Context<'info, QuarantineEscrow<'info>>,
+        beneficiary: Pubkey,
+    ) -> Result<()> {
+        instructions::quarantine_escrow::handle_quarantine_escrow(ctx, beneficiary)
+    }
+
+    /// Beneficiary-only: withdraw quarantined assets. Still subject to the
+    /// transfer hook.
+    pub fn release_quarantine<'info>(ctx: Context<'info, ReleaseQuarantine<'info>>) -> Result<()> {
+        instructions::release_quarantine::handle_release_quarantine(ctx)
+    }
+
+    /// Close a terminal quote whose vaults are already closed, returning rent.
+    pub fn close_quote(ctx: Context<CloseQuote>) -> Result<()> {
+        instructions::close_quote::handle_close_quote(ctx)
+    }
+
     /// **Atomic delivery versus payment.** Both token transfers happen in this
     /// single instruction, so Solana's transaction atomicity guarantees the
     /// bond moves if and only if the cash moves (INV-01).

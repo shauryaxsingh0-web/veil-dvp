@@ -61,3 +61,11 @@ path = "integration/hook.rs"
 [[test]]
 name = "adversarial_hook"
 path = "adversarial/hook.rs"
+
+[[test]]
+name = "integration_lifecycle"
+path = "integration/lifecycle.rs"
+
+[[test]]
+name = "adversarial_lifecycle"
+path = "adversarial/lifecycle.rs"

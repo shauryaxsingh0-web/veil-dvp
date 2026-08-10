@@ -1,10 +1,10 @@
 # Veil DvP — Security Invariants
 
-These eighteen invariants are **acceptance conditions**, not aspirations.
+These twenty invariants are **acceptance conditions**, not aspirations.
 
 Rules of engagement:
 
-1. Every invariant has an ID, `INV-01` … `INV-18`.
+1. Every invariant has an ID, `INV-01` … `INV-20`.
 2. Every invariant names the code that enforces it and the test that proves it.
 3. **An invariant with no passing test is not implemented.** The status column may not read
    `✅ Enforced` until a test has been executed and observed to pass.
@@ -19,7 +19,7 @@ function does **not** mean quote terms are enforced — it means the hash is
 injective. The invariant is only `✅` when an end-to-end test shows the *attack*
 failing against the real program.
 
-**Last verified:** 2026-08-10, M2. `cargo test --workspace` → **62 passed, 0 failed**.
+**Last verified:** 2026-08-10, M2 + lifecycle gate. `cargo test --workspace` → **86 passed, 0 failed**, against bytecode from a fully clean SBF rebuild.
 `cargo fmt --check` and `cargo clippy -D warnings` both clean.
 
 ---
@@ -350,6 +350,55 @@ Control: `tests/integration/hook.rs::settlement_still_works_with_a_hook_enabled_
 
 ---
 
+## INV-19 — Every lifecycle state has a safe terminal path
+
+> No reachable quote state strands escrowed assets or leaves a quote unclosable,
+> **including when the compliance policy refuses a refund.**
+
+**Mechanism.** Expiry is split from withdrawal. `expire_quote` changes status
+only and touches no token program, so it always succeeds — the liveness of the
+state machine never depends on the eligibility policy. Withdrawal is then a
+separate per-party step, and the deadlocked case has an explicit, narrowly
+authorised quarantine path.
+
+| From | Escrow present | Terminal route | Proven by |
+|---|---|---|---|
+| `Created` | bond | `cancel_quote` → `close_quote` | `cancelled_quote_fully_unwinds_and_closes` |
+| `Created` (expired) | bond | `expire_quote` → `reclaim_escrow` → `close_quote` | `expired_unaccepted_quote_unwinds_and_closes` |
+| `Accepted` (expired) | bond + cash | `expire_quote` → `reclaim_escrow` ×2 → `close_quote` | `expired_accepted_quote_returns_both_legs_and_closes` |
+| `Settled` | two empty vaults | `reclaim_escrow` ×2 (zero-amount) → `close_quote` | `settled_quote_recovers_all_rent` |
+| any, refund blocked by policy | bond | `expire_quote` → `quarantine_escrow` → `close_quote`, then `release_quarantine` once eligible | `revoked_seller_deadlock_is_resolved_by_quarantine` |
+
+**Status:** ✅ Enforced
+
+---
+
+## INV-20 — Quarantine grants the administrator no claim
+
+> The recovery path must not be a theft backdoor.
+
+**Mechanism.** Three constraints, each tested:
+
+1. The beneficiary is **recomputed from the quote** (seller for the bond leg,
+   buyer for the cash leg) and any other value is rejected. It is an instruction
+   argument only because Anchor resolves seeds before the handler runs.
+2. The destination is `PDA(["vault", quarantine, mint])` — derived, with no free
+   account parameter.
+3. Withdrawal is `release_quarantine`, which requires the **beneficiary's**
+   signature and a destination the beneficiary owns, and still passes through
+   the transfer hook.
+
+**Enforced in:** `instructions/quarantine_escrow.rs`, `instructions/release_quarantine.rs`
+**Proven by:** `adversarial/lifecycle.rs` — `the_admin_cannot_name_themselves_beneficiary`,
+`the_admin_cannot_name_an_arbitrary_beneficiary`, `a_non_admin_cannot_quarantine`,
+`a_live_quote_cannot_be_quarantined`, `only_the_beneficiary_can_release_quarantine`,
+`quarantine_release_cannot_be_redirected`, `a_refused_release_leaves_the_quarantine_intact`,
+`quarantine_cannot_be_released_twice`, `quarantine_is_not_repeatable`.
+
+**Status:** ✅ Enforced
+
+---
+
 ## Traceability matrix
 
 | Invariant | Program code | Test file | Status | What is actually proven today |
@@ -367,12 +416,15 @@ Control: `tests/integration/hook.rs::settlement_still_works_with_a_hook_enabled_
 | INV-11 PDA integrity | account structs | `integration/config.rs` | 🟠 | Canonical bumps stored at init and reused via `bump = account.bump`. A non-canonical-bump attack test is still missing. |
 | INV-12 Proof binding | `settle_confidential_cash.rs` | `confidential/` | ⬜ | Not started (M4). `create_quote` rejects `ConfidentialCash` with `ConfidentialNotImplemented` rather than pretending. |
 | INV-13 Rollback | single-instruction design | `adversarial/settlement.rs`, `adversarial/hook.rs` | ✅ | Whole-snapshot equality, not a spot check. The critical M2 case: revoking the buyer *after* their cash is escrowed makes settlement fail at the bond leg, and the cash leg is proven not to have moved. |
-| INV-14 No hidden custody | vault design | `integration/settlement.rs` | 🟠 | Cancel refunds in full and **closes** the vault. Escrow is per-quote, never a wallet delegate. `close_quote` for settled quotes is not implemented, so settled vaults linger at zero balance. |
+| INV-14 No hidden custody | vault design, `reclaim_escrow`, `close_quote` | `integration/lifecycle.rs`, `adversarial/lifecycle.rs` | ✅ | Every terminal path now closes both vaults and the quote, with rent returned and proven to increase the seller's lamports. Escrow is per-quote, never a wallet delegate. `close_quote` refuses while a vault is open, so the vaults' authority can never be destroyed out from under them. |
 | INV-15 Upgrade transparency | docs + UI | `scripts/verify-deployment.ts` | ⬜ | Not started (M6). |
+| INV-19 Safe terminal path | `expire_quote`, `reclaim_escrow`, `close_quote`, quarantine | `integration/lifecycle.rs` | ✅ | Every reachable state has a proven route that returns assets and closes the quote, including the compliance-deadlock case. |
+| INV-20 Quarantine grants no claim | `quarantine_escrow.rs`, `release_quarantine.rs` | `adversarial/lifecycle.rs` | ✅ | Admin cannot choose the beneficiary, the destination, or withdraw. Nine adversarial tests. |
 
-**Ten invariants are now enforced with adversarial evidence** (INV-01, 02, 04,
-05, 06, 07, 09, 13, 16, 17, 18 — with INV-17 carrying a documented caveat about
-which layer is reachable). Four remain partial and three not started.
+**Thirteen invariants are now enforced with adversarial evidence** (INV-01, 02,
+04, 05, 06, 07, 09, 13, 14, 16, 17, 18, 19, 20 — with INV-17 carrying a
+documented caveat about which layer is reachable). Four remain partial
+(INV-03, 08, 10, 11) and two not started (INV-12, INV-15).
 
 Note that during M1 the negative tests initially all passed *vacuously* because
 `settle_public` was failing for an unrelated reason. That is why every "must
