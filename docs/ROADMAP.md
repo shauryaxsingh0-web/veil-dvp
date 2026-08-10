@@ -13,7 +13,7 @@ section beats a half-working confidential system that cannot be demonstrated.
 | Milestone | Scope | Status |
 |---|---|---|
 | **M0** Foundation | Env verified, deps pinned, repo scaffolded, specs written, programs build, test runner works, CI | ✅ **Complete** |
-| **M1** Public DvP spine | Mock tokens, quote lifecycle, atomic two-leg settlement, conservation + replay + rollback tests | 🔵 In progress |
+| **M1** Public DvP spine | Mock tokens, quote lifecycle, atomic two-leg settlement, conservation + replay + rollback tests | 🟢 **Core complete** (close_quote + expire_quote outstanding) |
 | **M2** Eligibility | Token-2022 bond, registry, transfer hook, approve/revoke/expire, substitution tests | ⬜ |
 | **M3** Quote integrity | Terms hash, nonce, domain separation, offchain signed RFQ, adversarial tests | ⬜ |
 | **M4** Confidential settlement | Confidential accounts, proofs, confidential cash leg, pending balances, invalid-proof tests | ⬜ |
@@ -44,25 +44,34 @@ Two findings worth carrying forward:
 
 ---
 
-## M1 — Public DvP spine 🔵
+## M1 — Public DvP spine 🟢 core complete
 
-The vertical slice that must survive everything else.
+The vertical slice that must survive everything else. **36 tests passing.**
 
-- [ ] `scripts/create-mock-assets.ts` — mint VBILL (0 dp) and VUSD (6 dp) as Token-2022
-- [ ] `create_quote` — Quote PDA, terms hash, bond → `bond_vault`
-- [ ] `accept_quote` — bind buyer, cash → `cash_vault`
-- [ ] `cancel_quote`, `expire_quote` — refund both vaults
-- [ ] `settle_public` — **both `transfer_checked` CPIs in one instruction**
-- [ ] `close_quote` — reclaim rent from terminal quotes
-- [ ] `SettlementExecuted` event
-- [ ] Tests: happy path, exact final balances, conservation, replay, rollback,
-      expiry, wrong signer, wrong mint, wrong destination
+- [x] Mock Token-2022 assets: VBILL (0 dp) and VUSD (6 dp), built in the test harness
+- [x] `create_quote` — Quote PDA, terms hash, bond → `bond_vault`
+- [x] `accept_quote` — bind buyer, cash → `cash_vault`
+- [x] `cancel_quote` — refund and **close** the vault
+- [x] `settle_public` — **both `transfer_checked` CPIs in one instruction**
+- [x] `QuoteCreated` / `QuoteAccepted` / `SettlementExecuted` / `QuoteCancelled` events
+- [x] Tests: happy path, exact final balances, conservation, replay, rollback (both
+      orderings), expiry, wrong signer ×3, wrong destination ×2, substituted mint,
+      duplicate nonce, double acceptance, lifecycle guards
+- [ ] `expire_quote` — unwind an accepted quote after expiry, refunding **both** vaults
+- [ ] `close_quote` — reclaim rent from settled quotes (INV-14 is 🟠 until this lands)
 
-**Exit criterion:** a LiteSVM test settles 100 VBILL against 95,000 VUSD, both
-balances reconcile exactly, and a forced second-leg failure leaves every account
-byte-identical.
+**Exit criterion — met.** A LiteSVM test settles 100 VBILL against 95,000 VUSD,
+both balances reconcile exactly, and a forced transaction failure leaves every
+account byte-identical.
 
----
+### Findings
+
+- `settle_public` initially died with `Access violation in stack frame 5`. Cause:
+  eight deserialized accounts overflowed the 4 KB BPF stack frame. Fix: `Box`
+  every `Account`/`InterfaceAccount` in that instruction.
+- The adversarial suite briefly passed **vacuously** — every "must fail" test
+  passed only because settlement was broken for an unrelated reason. Positive
+  tests are what caught it. Every negative test now has a positive counterpart.
 
 ## M2 — Eligibility ⬜
 

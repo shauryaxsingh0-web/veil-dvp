@@ -1,0 +1,389 @@
+//! The standard demo scenario, as a reusable fixture.
+//!
+//! Mirrors the demo story from the specification:
+//!
+//! - the dealer (seller) holds **100 mock bonds**
+//! - the investor (buyer) holds **100,000 mock dollars**
+//! - the quote is **100 bonds for 95,000 mock dollars**
+//!
+//! Every test in the suite starts from this state, so a failure is always about
+//! the behaviour under test rather than about setup drift.
+
+use anchor_lang::{
+    prelude::Pubkey, solana_program::instruction::Instruction, system_program, InstructionData,
+    ToAccountMetas,
+};
+use litesvm::types::FailedTransactionMetadata;
+use solana_keypair::Keypair;
+use solana_signer::Signer;
+
+use veil_settlement::{
+    constants::{CONFIG_SEED, QUOTE_SEED, VAULT_SEED},
+    state::{Config, Quote, SettlementMode},
+};
+
+use crate::{token_2022_id, TestEnv, TEST_CLUSTER_DOMAIN};
+
+/// Bond mint decimals — whole certificates only.
+pub const BOND_DECIMALS: u8 = 0;
+/// Cash mint decimals — the convention dollar stablecoins use.
+pub const CASH_DECIMALS: u8 = 6;
+
+/// The dealer's starting inventory: 100 bonds.
+pub const SELLER_BONDS: u64 = 100;
+/// The investor's starting cash: 100,000 mock dollars.
+pub const BUYER_CASH: u64 = 100_000 * 1_000_000;
+
+/// The quoted trade: 100 bonds for 95,000 mock dollars.
+pub const QUOTE_BONDS: u64 = 100;
+pub const QUOTE_CASH: u64 = 95_000 * 1_000_000;
+
+/// One hour, comfortably inside the protocol's TTL bounds.
+pub const DEFAULT_TTL: i64 = 3_600;
+
+pub type TxResult = Result<(), Box<FailedTransactionMetadata>>;
+
+pub fn config_pda() -> Pubkey {
+    Pubkey::find_program_address(&[CONFIG_SEED], &veil_settlement::ID).0
+}
+
+pub fn quote_pda(seller: &Pubkey, quote_id: &[u8; 32]) -> Pubkey {
+    Pubkey::find_program_address(
+        &[QUOTE_SEED, seller.as_ref(), quote_id.as_ref()],
+        &veil_settlement::ID,
+    )
+    .0
+}
+
+pub fn vault_pda(quote: &Pubkey, mint: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[VAULT_SEED, quote.as_ref(), mint.as_ref()],
+        &veil_settlement::ID,
+    )
+    .0
+}
+
+/// A fully seeded delivery-versus-payment scenario.
+pub struct Dvp {
+    pub env: TestEnv,
+    pub admin: Keypair,
+    pub issuer: Keypair,
+    pub seller: Keypair,
+    pub buyer: Keypair,
+    pub bond_mint: Pubkey,
+    pub cash_mint: Pubkey,
+    pub seller_bond: Pubkey,
+    pub seller_cash: Pubkey,
+    pub buyer_bond: Pubkey,
+    pub buyer_cash: Pubkey,
+}
+
+impl Dvp {
+    pub fn new() -> Self {
+        let mut env = TestEnv::new();
+
+        let admin = env.actor(100);
+        let issuer = env.actor(100);
+        let seller = env.actor(100);
+        let buyer = env.actor(100);
+
+        // Protocol config.
+        env.send(&[initialize_config_ix(&admin.pubkey())], &admin, &[])
+            .expect("initialize_config failed");
+
+        // Mock assets.
+        let bond_mint = env.create_mint(&issuer, &issuer.pubkey(), BOND_DECIMALS);
+        let cash_mint = env.create_mint(&issuer, &issuer.pubkey(), CASH_DECIMALS);
+
+        // Every party gets an account for both assets, so a test can always
+        // assert that the *wrong* leg did not move.
+        let seller_bond = env.create_ata(&seller, &seller.pubkey(), &bond_mint);
+        let seller_cash = env.create_ata(&seller, &seller.pubkey(), &cash_mint);
+        let buyer_bond = env.create_ata(&buyer, &buyer.pubkey(), &bond_mint);
+        let buyer_cash = env.create_ata(&buyer, &buyer.pubkey(), &cash_mint);
+
+        env.mint_to(&issuer, &bond_mint, &issuer, &seller_bond, SELLER_BONDS);
+        env.mint_to(&issuer, &cash_mint, &issuer, &buyer_cash, BUYER_CASH);
+
+        Self {
+            env,
+            admin,
+            issuer,
+            seller,
+            buyer,
+            bond_mint,
+            cash_mint,
+            seller_bond,
+            seller_cash,
+            buyer_bond,
+            buyer_cash,
+        }
+    }
+
+    pub fn quote_key(&self, quote_id: &[u8; 32]) -> Pubkey {
+        quote_pda(&self.seller.pubkey(), quote_id)
+    }
+
+    pub fn bond_vault(&self, quote_id: &[u8; 32]) -> Pubkey {
+        vault_pda(&self.quote_key(quote_id), &self.bond_mint)
+    }
+
+    pub fn cash_vault(&self, quote_id: &[u8; 32]) -> Pubkey {
+        vault_pda(&self.quote_key(quote_id), &self.cash_mint)
+    }
+
+    /// Snapshot of every balance that settlement is allowed to touch.
+    ///
+    /// Tests compare whole snapshots rather than individual balances, which is
+    /// how a rollback test can assert "*nothing* moved" instead of "the two
+    /// things I remembered to check did not move" (INV-13).
+    pub fn snapshot(&self, quote_id: &[u8; 32]) -> Balances {
+        Balances {
+            seller_bond: self.env.balance(&self.seller_bond),
+            seller_cash: self.env.balance(&self.seller_cash),
+            buyer_bond: self.env.balance(&self.buyer_bond),
+            buyer_cash: self.env.balance(&self.buyer_cash),
+            bond_vault: self.env.balance_opt(&self.bond_vault(quote_id)),
+            cash_vault: self.env.balance_opt(&self.cash_vault(quote_id)),
+        }
+    }
+
+    pub fn read_quote(&self, quote_id: &[u8; 32]) -> Quote {
+        use anchor_lang::AccountDeserialize;
+        let key = self.quote_key(quote_id);
+        let acct = self
+            .env
+            .svm
+            .get_account(&key)
+            .unwrap_or_else(|| panic!("quote {key} does not exist"));
+        let mut data: &[u8] = &acct.data;
+        Quote::try_deserialize(&mut data).expect("quote failed to deserialize")
+    }
+
+    pub fn read_config(&self) -> Config {
+        use anchor_lang::AccountDeserialize;
+        let acct = self.env.svm.get_account(&config_pda()).expect("no config");
+        let mut data: &[u8] = &acct.data;
+        Config::try_deserialize(&mut data).expect("config failed to deserialize")
+    }
+
+    // -- High-level actions ------------------------------------------------
+
+    pub fn create_quote(&mut self, quote_id: [u8; 32]) -> TxResult {
+        let expiry = self.env.now() + DEFAULT_TTL;
+        self.create_quote_with(
+            quote_id,
+            self.buyer.pubkey(),
+            QUOTE_BONDS,
+            QUOTE_CASH,
+            expiry,
+        )
+    }
+
+    pub fn create_quote_with(
+        &mut self,
+        quote_id: [u8; 32],
+        buyer: Pubkey,
+        bond_amount: u64,
+        cash_amount: u64,
+        expiry: i64,
+    ) -> TxResult {
+        let ix = create_quote_ix(
+            &self.seller.pubkey(),
+            &self.bond_mint,
+            &self.cash_mint,
+            &self.seller_bond,
+            quote_id,
+            buyer,
+            bond_amount,
+            cash_amount,
+            expiry,
+        );
+        let seller = self.seller.insecure_clone();
+        self.env.send(&[ix], &seller, &[])
+    }
+
+    pub fn accept_quote(&mut self, quote_id: [u8; 32]) -> TxResult {
+        let ix = accept_quote_ix(
+            &self.buyer.pubkey(),
+            &self.quote_key(&quote_id),
+            &self.cash_mint,
+            &self.buyer_cash,
+        );
+        let buyer = self.buyer.insecure_clone();
+        self.env.send(&[ix], &buyer, &[])
+    }
+
+    pub fn settle(&mut self, quote_id: [u8; 32]) -> TxResult {
+        let ix = settle_public_ix(
+            &self.buyer.pubkey(),
+            &self.quote_key(&quote_id),
+            &self.bond_mint,
+            &self.cash_mint,
+            &self.buyer_bond,
+            &self.seller_cash,
+        );
+        let buyer = self.buyer.insecure_clone();
+        self.env.send(&[ix], &buyer, &[])
+    }
+
+    pub fn cancel(&mut self, quote_id: [u8; 32]) -> TxResult {
+        let ix = cancel_quote_ix(
+            &self.seller.pubkey(),
+            &self.quote_key(&quote_id),
+            &self.bond_mint,
+            &self.seller_bond,
+        );
+        let seller = self.seller.insecure_clone();
+        self.env.send(&[ix], &seller, &[])
+    }
+}
+
+impl Default for Dvp {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Every balance a settlement could legitimately move.
+///
+/// Vault balances are `Option` because a closed vault has no account at all —
+/// which is itself the assertion for INV-14.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub struct Balances {
+    pub seller_bond: u64,
+    pub seller_cash: u64,
+    pub buyer_bond: u64,
+    pub buyer_cash: u64,
+    pub bond_vault: Option<u64>,
+    pub cash_vault: Option<u64>,
+}
+
+// -- Instruction builders --------------------------------------------------
+
+pub fn initialize_config_ix(admin: &Pubkey) -> Instruction {
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::InitializeConfig {
+            cluster_domain: TEST_CLUSTER_DOMAIN,
+        }
+        .data(),
+        veil_settlement::accounts::InitializeConfig {
+            admin: *admin,
+            config: config_pda(),
+            system_program: system_program::ID,
+        }
+        .to_account_metas(None),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn create_quote_ix(
+    seller: &Pubkey,
+    bond_mint: &Pubkey,
+    cash_mint: &Pubkey,
+    seller_bond_account: &Pubkey,
+    quote_id: [u8; 32],
+    buyer: Pubkey,
+    bond_amount: u64,
+    cash_amount: u64,
+    expiry: i64,
+) -> Instruction {
+    let quote = quote_pda(seller, &quote_id);
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::CreateQuote {
+            quote_id,
+            buyer,
+            bond_amount,
+            cash_amount,
+            expiry,
+            settlement_mode: SettlementMode::Public,
+        }
+        .data(),
+        veil_settlement::accounts::CreateQuote {
+            seller: *seller,
+            config: config_pda(),
+            bond_mint: *bond_mint,
+            cash_mint: *cash_mint,
+            quote,
+            seller_bond_account: *seller_bond_account,
+            bond_vault: vault_pda(&quote, bond_mint),
+            token_program: token_2022_id(),
+            system_program: system_program::ID,
+        }
+        .to_account_metas(None),
+    )
+}
+
+pub fn accept_quote_ix(
+    buyer: &Pubkey,
+    quote: &Pubkey,
+    cash_mint: &Pubkey,
+    buyer_cash_account: &Pubkey,
+) -> Instruction {
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::AcceptQuote {}.data(),
+        veil_settlement::accounts::AcceptQuote {
+            buyer: *buyer,
+            config: config_pda(),
+            quote: *quote,
+            cash_mint: *cash_mint,
+            buyer_cash_account: *buyer_cash_account,
+            cash_vault: vault_pda(quote, cash_mint),
+            token_program: token_2022_id(),
+            system_program: system_program::ID,
+        }
+        .to_account_metas(None),
+    )
+}
+
+pub fn settle_public_ix(
+    settler: &Pubkey,
+    quote: &Pubkey,
+    bond_mint: &Pubkey,
+    cash_mint: &Pubkey,
+    buyer_bond_account: &Pubkey,
+    seller_cash_account: &Pubkey,
+) -> Instruction {
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::SettlePublic {}.data(),
+        veil_settlement::accounts::SettlePublic {
+            settler: *settler,
+            config: config_pda(),
+            quote: *quote,
+            bond_mint: *bond_mint,
+            cash_mint: *cash_mint,
+            bond_vault: vault_pda(quote, bond_mint),
+            cash_vault: vault_pda(quote, cash_mint),
+            buyer_bond_account: *buyer_bond_account,
+            seller_cash_account: *seller_cash_account,
+            token_program: token_2022_id(),
+        }
+        .to_account_metas(None),
+    )
+}
+
+pub fn cancel_quote_ix(
+    seller: &Pubkey,
+    quote: &Pubkey,
+    bond_mint: &Pubkey,
+    seller_bond_account: &Pubkey,
+) -> Instruction {
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::CancelQuote {}.data(),
+        veil_settlement::accounts::CancelQuote {
+            seller: *seller,
+            config: config_pda(),
+            quote: *quote,
+            bond_mint: *bond_mint,
+            bond_vault: vault_pda(quote, bond_mint),
+            seller_bond_account: *seller_bond_account,
+            token_program: token_2022_id(),
+        }
+        .to_account_metas(None),
+    )
+}

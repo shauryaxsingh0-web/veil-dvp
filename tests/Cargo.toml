@@ -18,6 +18,8 @@ solana-keypair = { workspace = true }
 solana-signer = { workspace = true }
 solana-message = { workspace = true }
 solana-transaction = { workspace = true }
+spl-token-2022-interface = { workspace = true }
+spl-associated-token-account-interface = { workspace = true }
 
 # `no-entrypoint` strips the BPF entrypoint symbol so the program crates can be
 # linked into a host binary as plain libraries. Without it, linking two programs
@@ -38,3 +40,11 @@ eligibility-hook = { path = "../programs/eligibility-hook", features = ["no-entr
 [[test]]
 name = "integration_config"
 path = "integration/config.rs"
+
+[[test]]
+name = "integration_settlement"
+path = "integration/settlement.rs"
+
+[[test]]
+name = "adversarial_settlement"
+path = "adversarial/settlement.rs"

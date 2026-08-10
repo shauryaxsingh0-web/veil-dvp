@@ -4280,6 +4280,8 @@ dependencies = [
  "solana-message",
  "solana-signer",
  "solana-transaction",
+ "spl-associated-token-account-interface",
+ "spl-token-2022-interface",
  "veil-settlement",
 ]
 

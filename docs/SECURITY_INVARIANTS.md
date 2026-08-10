@@ -19,7 +19,8 @@ function does **not** mean quote terms are enforced — it means the hash is
 injective. The invariant is only `✅` when an end-to-end test shows the *attack*
 failing against the real program.
 
-**Last verified:** 2026-08-10, M0. `cargo test --workspace` → 17 passed, 0 failed.
+**Last verified:** 2026-08-10, M1. `cargo test --workspace` → **36 passed, 0 failed**.
+`cargo fmt --check` and `cargo clippy -D warnings` both clean.
 
 ---
 
@@ -272,22 +273,24 @@ asserts the documented authority matches reality.
 
 | Invariant | Program code | Test file | Status | What is actually proven today |
 |---|---|---|---|---|
-| INV-01 Atomicity | `settle_public.rs` | `tests/adversarial/atomicity.rs` | ⬜ | Nothing — `settle_public` does not exist yet (M1). |
-| INV-02 Conservation | all settle paths | `tests/integration/conservation.rs` | ⬜ | Nothing yet (M1). |
-| INV-03 Exact terms | `state/quote.rs` | `tests/adversarial/terms_binding.rs` | 🟠 | The hash is deterministic and every one of the 12 bound fields changes it, including party and mint transposition. **Not** yet enforced at a settle path. |
-| INV-04 Authorization | account structs | `tests/adversarial/authorization.rs` | 🟠 | Admin gating on `set_paused` proven; a non-admin cannot pause. Quote-level authorization does not exist yet (M1). |
-| INV-05 Eligibility | `eligibility-hook/src/lib.rs` | `tests/adversarial/eligibility.rs` | 🟠 | `is_eligible_at` decision logic proven, including the exclusive expiry boundary. The `execute` hook entrypoint is **deliberately not implemented** (M2). |
-| INV-06 Single execution | `settle_public.rs` | `tests/adversarial/replay.rs` | 🟠 | Config singleton proven non-reinitialisable. Quote-level single-settlement not yet (M1). |
-| INV-07 Expiry | all settle paths | `tests/adversarial/expiry.rs` | ⬜ | Nothing yet (M1). |
-| INV-08 No substitution | account structs | `tests/adversarial/substitution.rs` | ⬜ | Nothing yet (M1/M2). |
-| INV-09 No arbitrary destination | account structs | `tests/adversarial/destination.rs` | ⬜ | Nothing yet (M1). |
-| INV-10 Safe arithmetic | `math.rs` | `tests/unit/math.rs` | 🟠 | Helpers reject overflow/underflow at `u64`/`i64` boundaries, and `overflow-checks = true` is set. No settlement path uses them yet (M1). |
-| INV-11 PDA integrity | account structs | `tests/adversarial/pda_integrity.rs` | 🟠 | `Config.bump` asserted canonical. No non-canonical-bump attack test yet (M1). |
-| INV-12 Proof binding | `settle_confidential_cash.rs` | `tests/confidential/proof_binding.rs` | ⬜ | Nothing yet (M4). |
-| INV-13 Rollback | single-instruction design | `tests/adversarial/rollback.rs` | ⬜ | Nothing yet (M1). |
-| INV-14 No hidden custody | vault design | `tests/integration/custody.rs` | ⬜ | Nothing yet (M1). |
-| INV-15 Upgrade transparency | docs + UI | `scripts/verify-deployment.ts` | ⬜ | Nothing yet (M6). |
+| INV-01 Atomicity | `settle_public.rs` | `adversarial/settlement.rs` | ✅ | A settlement bundled with a failing instruction leaves **every** balance and the quote status byte-identical, in both instruction orderings; the same settlement then succeeds alone. |
+| INV-02 Conservation | all settle paths | `integration/settlement.rs` | ✅ | Σ bonds and Σ cash across both parties **and both vaults** are identical before and after settlement. |
+| INV-03 Exact terms | `state/quote.rs`, `settle_public.rs` | `adversarial/settlement.rs` | 🟠 | Hash proven injective over all 12 bound fields; recomputed and compared on the settle path; substituted mint rejected. The `TermsHashMismatch` branch itself is unreachable while the account constraints fire first — a direct test needs M3's offchain quotes. |
+| INV-04 Authorization | account structs | `adversarial/settlement.rs` | ✅ | A third party cannot settle, accept or cancel; the seller cannot cancel after acceptance; a non-admin cannot pause. |
+| INV-05 Eligibility | `eligibility-hook/src/lib.rs` | `programs/eligibility-hook` unit tests | 🟠 | `is_eligible_at` proven, including the exclusive expiry boundary. The `execute` hook entrypoint is **deliberately not implemented** (M2). |
+| INV-06 Single execution | `settle_public.rs` | `adversarial/settlement.rs` | ✅ | Replaying a settled quote fails, moves nothing, and does not double-count `quotes_settled`. A duplicate `quote_id` fails at PDA creation. Double acceptance fails. |
+| INV-07 Expiry | all settle paths | `adversarial/settlement.rs` | ✅ | Clock warped to exactly `expiry`: both settle and accept fail, balances unchanged. Boundary confirmed exclusive. |
+| INV-08 No substitution | account structs | `adversarial/settlement.rs` | 🟠 | A substituted mint is rejected. Substituted token *program*, substituted vault and malformed remaining-accounts tests still to come (M2). |
+| INV-09 No arbitrary destination | account structs | `adversarial/settlement.rs` | ✅ | Delivery to an attacker-owned bond account fails; payment to an attacker-owned cash account fails; attacker balances stay at 0. |
+| INV-10 Safe arithmetic | `math.rs` | `programs/veil-settlement` unit tests | 🟠 | Helpers reject `u64`/`i64` boundary overflow and are used on the counter paths. `overflow-checks = true`. No property/fuzz test yet (M6). |
+| INV-11 PDA integrity | account structs | `integration/config.rs` | 🟠 | Canonical bumps stored at init and reused via `bump = account.bump`. A non-canonical-bump attack test is still missing. |
+| INV-12 Proof binding | `settle_confidential_cash.rs` | `confidential/` | ⬜ | Not started (M4). `create_quote` rejects `ConfidentialCash` with `ConfidentialNotImplemented` rather than pretending. |
+| INV-13 Rollback | single-instruction design | `adversarial/settlement.rs` | ✅ | Whole-snapshot equality assertion, not a spot check: all four user balances plus both vault balances plus quote status. |
+| INV-14 No hidden custody | vault design | `integration/settlement.rs` | 🟠 | Cancel refunds in full and **closes** the vault. Escrow is per-quote, never a wallet delegate. `close_quote` for settled quotes is not implemented, so settled vaults linger at zero balance. |
+| INV-15 Upgrade transparency | docs + UI | `scripts/verify-deployment.ts` | ⬜ | Not started (M6). |
 
-**Nothing here is `✅` yet, and that is the correct reading of the evidence.**
-M0 proved the toolchain and the pure logic. The invariants become enforceable
-from M1, when settlement exists.
+**Six invariants are now genuinely enforced with adversarial evidence.** The
+rest are honestly marked. Note that during M1 the negative tests initially all
+passed *vacuously* because `settle_public` was failing for an unrelated reason —
+which is exactly why every "must fail" test in this suite is paired with a
+positive test proving the operation succeeds when it should.

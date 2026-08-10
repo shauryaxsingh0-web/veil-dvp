@@ -48,4 +48,43 @@ pub mod veil_settlement {
     pub fn set_paused(ctx: Context<SetPaused>, paused: bool) -> Result<()> {
         instructions::set_paused::handle_set_paused(ctx, paused)
     }
+
+    /// Seller publishes an OTC quote and funds the bond escrow.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_quote(
+        ctx: Context<CreateQuote>,
+        quote_id: [u8; 32],
+        buyer: Pubkey,
+        bond_amount: u64,
+        cash_amount: u64,
+        expiry: i64,
+        settlement_mode: SettlementMode,
+    ) -> Result<()> {
+        instructions::create_quote::handle_create_quote(
+            ctx,
+            quote_id,
+            buyer,
+            bond_amount,
+            cash_amount,
+            expiry,
+            settlement_mode,
+        )
+    }
+
+    /// Buyer accepts the quote and funds the cash escrow.
+    pub fn accept_quote(ctx: Context<AcceptQuote>) -> Result<()> {
+        instructions::accept_quote::handle_accept_quote(ctx)
+    }
+
+    /// Seller withdraws an unaccepted quote and reclaims the escrowed bonds.
+    pub fn cancel_quote(ctx: Context<CancelQuote>) -> Result<()> {
+        instructions::cancel_quote::handle_cancel_quote(ctx)
+    }
+
+    /// **Atomic delivery versus payment.** Both token transfers happen in this
+    /// single instruction, so Solana's transaction atomicity guarantees the
+    /// bond moves if and only if the cash moves (INV-01).
+    pub fn settle_public(ctx: Context<SettlePublic>) -> Result<()> {
+        instructions::settle_public::handle_settle_public(ctx)
+    }
 }
