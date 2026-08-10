@@ -1,0 +1,258 @@
+{
+  "schema": "veil-dvp/m4-local-lifecycle/1",
+  "evidence_tier": "LOCAL VALIDATOR (ephemeral). NOT devnet evidence. Signatures below exist only in a throwaway ledger.",
+  "environment": {
+    "solana_test_validator": "4.1.2",
+    "spl_token_cli": "5.6.1",
+    "rpc": "http://127.0.0.1:8971",
+    "token_2022": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+    "zk_elgamal_proof_program": "ZkE1Gama1Proof11111111111111111111111111111"
+  },
+  "accounts": {
+    "mint": "Fb7J1M2EAUFKLJEx1AGisptC71UZUeWSJva8hrcXdtsW",
+    "sender_token_account": "ACKoxvtvvRsShXVnczYmwG86EzXj5BPbttDVdSUFSwyv",
+    "recipient_token_account": "BhADVbUNrsAsPyuL4fMGSkGZJjSVTo7pwo5gvW5TBQcm"
+  },
+  "expected": {
+    "minted_public": "1000.000000",
+    "deposited_confidential": "600.000000",
+    "confidential_transfer": "125.250000",
+    "sender_public_final": "400.000000",
+    "sender_confidential_final": "474.750000",
+    "recipient_confidential_final": "125.250000"
+  },
+  "observed_raw": {
+    "sender_display": "SPL Token Account\n  Address: ACKoxvtvvRsShXVnczYmwG86EzXj5BPbttDVdSUFSwyv\n  Program: TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb\n  Balance: 400\n  Decimals: 6\n  Mint: Fb7J1M2EAUFKLJEx1AGisptC71UZUeWSJva8hrcXdtsW\n  Owner: 3VZUqQJn7Hrsx8vNf6mV3Kg64vbjSxozC1JTMPRJ65tC\n  State: Initialized\n  Delegation: (not set)\n  Close authority: (not set)\nExtensions:\n  Immutable owner\n  Confidential transfer:\n    Approved: true\n    Encryption key: JpOu5iaseTviIBplbMa3d0xF4E80IPNBlpYqJt8ecnc=\n    Pending Balance Low: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\n    Pending Balance High: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\n    Available Balance: OtbbqMtNlHBmxSKYBPCKT81ym6p6gJqMH9Qb1BN+D02Y09sUW2vWUPZ66JSCwavODAkzCfdrSsgKjdoLRVZTfA==\n    Decryptable Available Balance: jDBU1JX37JbYVSbu8p19sH5VIgBTm44DAJDrAAYBuZi29EUr\n    Confidential Credits: Enabled\n    Non-Confidential Credits: Enabled\n    Pending Balance Credit Counter: 0\n    Maximum Pending Balance Credit Counter: 65536\n    Expected Pending Balance Credit Counter: 1\n    Actual Pending Balance Credit Counter: 1",
+    "recipient_display": "SPL Token Account\n  Address: BhADVbUNrsAsPyuL4fMGSkGZJjSVTo7pwo5gvW5TBQcm\n  Program: TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb\n  Balance: 0\n  Decimals: 6\n  Mint: Fb7J1M2EAUFKLJEx1AGisptC71UZUeWSJva8hrcXdtsW\n  Owner: A7fuKXHn2Jd91Ka86Vf9eZpUMtVdkedap7rTSLv9jDLr\n  State: Initialized\n  Delegation: (not set)\n  Close authority: (not set)\nExtensions:\n  Immutable owner\n  Confidential transfer:\n    Approved: true\n    Encryption key: gmmpQdkOtv7IlO4lPT44g459Z9aY7NET+5tKadvokDA=\n    Pending Balance Low: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\n    Pending Balance High: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\n    Available Balance: OjxVAEue51nsVYSEDy9TuPmltEJIIfumNjtEYel82krsazJaskTc1NyHnyJrdeHVlAEGzWjq5+u8k+M71PjhCg==\n    Decryptable Available Balance: Gbb+vNtYsZNLQ5oM7z//Ukpse71l1DkW5eOL0RSt9iIgcxgT\n    Confidential Credits: Enabled\n    Non-Confidential Credits: Enabled\n    Pending Balance Credit Counter: 0\n    Maximum Pending Balance Credit Counter: 65536\n    Expected Pending Balance Credit Counter: 1\n    Actual Pending Balance Credit Counter: 1",
+    "supply": "1000",
+    "sender_balance": "400",
+    "recipient_balance": "0",
+    "zk_probe": "err  : {\"InstructionError\": [0, \"InvalidInstructionData\"]}\n  logs : [\"Program ZkE1Gama1Proof11111111111111111111111111111 invoke [1]\", \"Program ZkE1Gama1Proof11111111111111111111111111111 failed: invalid instruction data\"]\n  VERDICT: REGISTERED and invocable"
+  },
+  "transactions": [
+    {
+      "step": 1,
+      "stage": "setup",
+      "description": "create mock VUSD mint (6dp, confidential auto-approve)",
+      "signature": "3RoCUvhKTheaTuH4UCaC7uUHuY14M5VL8m8os72ZXiBn7Sq1GSqQS8oWuyEfUtELPyFfZsjUV85ip93yTQW7CwVg",
+      "ok": true,
+      "bytes": 494,
+      "version": "legacy",
+      "compute_units": 2959,
+      "fee": 10000,
+      "accounts": 5,
+      "writable": null,
+      "programs": [
+        "11111111111111111111111111111111",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "proof_contexts": [],
+      "lamports_delta": -10000,
+      "logs": [
+        "Program 11111111111111111111111111111111 invoke [1]",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]"
+      ]
+    },
+    {
+      "step": 2,
+      "stage": "setup",
+      "description": "create sender token account",
+      "signature": "28YmAMWdtpjqu5HgcFoMqpBWDuqctUB27FoDHnAagbS2SHi8WXcTHH5fQ133QFtNVbYHHs7nzrbsMNdd3qLaLxnz",
+      "ok": true,
+      "bytes": 304,
+      "version": "legacy",
+      "compute_units": 18346,
+      "fee": 5000,
+      "accounts": 6,
+      "writable": null,
+      "programs": [
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+      ],
+      "proof_contexts": [],
+      "lamports_delta": -5000,
+      "logs": [
+        "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL invoke [1]"
+      ]
+    },
+    {
+      "step": 3,
+      "stage": "setup",
+      "description": "create recipient token account",
+      "signature": "5QPNrTPAXeiB9TRUb25Zja31YcYNM6mUXJsJ1n6RpxNKrbPFupNzmj6xTLH5nr4TVZkt5FUaD9aYYnhnXTgjf6XM",
+      "ok": true,
+      "bytes": 336,
+      "version": "legacy",
+      "compute_units": 18447,
+      "fee": 5000,
+      "accounts": 7,
+      "writable": null,
+      "programs": [
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+      ],
+      "proof_contexts": [],
+      "lamports_delta": -5000,
+      "logs": [
+        "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL invoke [1]"
+      ]
+    },
+    {
+      "step": 4,
+      "stage": "setup",
+      "description": "configure sender confidential account",
+      "signature": "61drrmbmCeWpZJbqRuWEnCNLEV25rMKfLE48B9rLncrxhzfXinuTb7DXJVvLBmcBSEwPcRCTYvL8TAMo1uMPXSqJ",
+      "ok": true,
+      "bytes": 448,
+      "version": "legacy",
+      "compute_units": 5062,
+      "fee": 5000,
+      "accounts": 6,
+      "writable": null,
+      "programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "proof_contexts": [],
+      "lamports_delta": -5000,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 invoke [1]"
+      ]
+    },
+    {
+      "step": 5,
+      "stage": "setup",
+      "description": "configure recipient confidential account",
+      "signature": "4k4bW8LgqvCerHRnqArSar4q86rqhXRGgZHVd1AQqUNmKM7Uzj8KoNwPhC1nZsE514i8Wm7CdfTFG86mKN728Yx9",
+      "ok": true,
+      "bytes": 448,
+      "version": "legacy",
+      "compute_units": 5062,
+      "fee": 5000,
+      "accounts": 6,
+      "writable": null,
+      "programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "proof_contexts": [],
+      "lamports_delta": -5000,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 invoke [1]"
+      ]
+    },
+    {
+      "step": 6,
+      "stage": "setup",
+      "description": "mint 1000.000000 public VUSD to sender",
+      "signature": "2Qwq52BPa3TSKK5YyKrYcoahnN43hDxeuzYEftEWrgmGeFwoWrF6fDY1nSDXxBebCBwRqdHdpcjgUWyLdq672VsY",
+      "ok": true,
+      "bytes": 246,
+      "version": "legacy",
+      "compute_units": 1557,
+      "fee": 5000,
+      "accounts": 4,
+      "writable": null,
+      "programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "proof_contexts": [],
+      "lamports_delta": -5000,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]"
+      ]
+    },
+    {
+      "step": 7,
+      "stage": "deposit",
+      "description": "deposit 600.000000 into sender confidential pending",
+      "signature": "QoHfqCqPxUerVYDFja1E74m1jpzL3YXDqepeBiWPZYD4S9hF71LadfSt12tfTFoQQNFdQAdYrQBDPW1QTjarKsw",
+      "ok": true,
+      "bytes": 247,
+      "version": "legacy",
+      "compute_units": 9961,
+      "fee": 5000,
+      "accounts": 4,
+      "writable": null,
+      "programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "proof_contexts": [],
+      "lamports_delta": -5000,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]"
+      ]
+    },
+    {
+      "step": 8,
+      "stage": "apply",
+      "description": "apply sender pending balance",
+      "signature": "3v7eKygxwN8c2up4YSg17J5hgHuEEmZLivsz4zYGbsKzwW6Nq1pNuBGoSXMnbwBCyoTWw8Jhb4KX83CNuD8hHyfh",
+      "ok": true,
+      "bytes": 249,
+      "version": "legacy",
+      "compute_units": 8021,
+      "fee": 5000,
+      "accounts": 3,
+      "writable": null,
+      "programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "proof_contexts": [],
+      "lamports_delta": -5000,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]"
+      ]
+    },
+    {
+      "step": 9,
+      "stage": "transfer",
+      "description": "CONFIDENTIAL transfer 125.250000 to recipient",
+      "signature": "3K1koCM5WQvxzaQrLapEaetke8TffekQcdEFDJQWWoanYvjES1DmUyZRENFRFVdDx1TCkogm6XyLWcBKLmXn9QGK",
+      "ok": true,
+      "bytes": 538,
+      "version": "legacy",
+      "compute_units": 14708,
+      "fee": 5000,
+      "accounts": 8,
+      "writable": null,
+      "programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "proof_contexts": [],
+      "lamports_delta": -5000,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]"
+      ]
+    },
+    {
+      "step": 10,
+      "stage": "apply",
+      "description": "apply recipient pending balance",
+      "signature": "3pcjw1NhgbvJmAuNPUqTsZEcZUS4asqqTAPLZ1P84QxmMEY26gvnw1pFoeegE6rw88uQ4R7cwaBj197AVXcAymmp",
+      "ok": true,
+      "bytes": 249,
+      "version": "legacy",
+      "compute_units": 8021,
+      "fee": 5000,
+      "accounts": 3,
+      "writable": null,
+      "programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "proof_contexts": [],
+      "lamports_delta": -5000,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]"
+      ]
+    }
+  ],
+  "totals": {
+    "count": 10,
+    "all_ok": true,
+    "total_fee_lamports": 55000,
+    "total_compute_units": 92144,
+    "max_tx_bytes": 538
+  }
+}

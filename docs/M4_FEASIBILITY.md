@@ -1,7 +1,10 @@
 # M4 Phase A — Confidential Transfer Capability Probe
 
 **Date:** 2026-08-10 (rev 2, after independent audit of `7dcfaa4`)
-**Verdict: CONDITIONAL GO on capability. Phase A INCOMPLETE — lifecycle not executed.**
+**Verdict: NO-GO pending one unresolved question.** The lifecycle now runs end to
+end (10/10 transactions, public side reconciles exactly), but the confidential
+transfer transaction shows **no ZK ElGamal invocation**, which is inconsistent
+with genuine proof verification. See §6a. Phase B remains not started.
 **Phase B and C not started.** See §7.
 
 ---
@@ -166,6 +169,77 @@ port and port 8000 was already in use on this machine. Fixed by passing
 `--gossip-port`, `--faucet-port` and `--dynamic-port-range`. Worth recording
 because "validator failed to start" and "feature not present" produce the same
 CLI output.
+
+## 5a. Lifecycle — EXECUTED (rev 3)
+
+`scripts/run-m4-confidential-lifecycle.sh` runs the full lifecycle on an isolated
+stock `solana-test-validator 4.1.2` with ephemeral gitignored keys and ledger.
+All 10 transactions succeed. Artifact: `artifacts/m4-local-lifecycle.json`.
+
+**Local-validator evidence only. Signatures are ephemeral — they exist in a
+throwaway ledger and are not devnet evidence.**
+
+| # | stage | bytes | CU | fee | top-level programs |
+|---|---|---|---|---|---|
+| 1 | setup | 494 | 2,959 | 10,000 | System, Token-2022 |
+| 2 | setup | 304 | 18,346 | 5,000 | Associated Token |
+| 3 | setup | 336 | 18,447 | 5,000 | Associated Token |
+| 4 | setup | 448 | 5,062 | 5,000 | Token-2022, **ZK ElGamal** |
+| 5 | setup | 448 | 5,062 | 5,000 | Token-2022, **ZK ElGamal** |
+| 6 | setup | 246 | 1,557 | 5,000 | Token-2022 |
+| 7 | deposit | 247 | 9,961 | 5,000 | Token-2022 |
+| 8 | apply | 249 | 8,021 | 5,000 | Token-2022 |
+| 9 | **transfer** | **538** | **14,708** | 5,000 | Token-2022 **only** |
+| 10 | apply | 249 | 8,021 | 5,000 | Token-2022 |
+
+Public reconciliation is exact: supply 1000.000000; sender public 400.000000
+after depositing 600.000000; recipient public 0.000000 — so the 125.250000 did
+not move publicly. Both accounts show `Actual Pending Balance Credit Counter: 1`,
+consistent with one confidential credit each (sender's deposit, recipient's
+transfer). Confidential balances are stored as ElGamal ciphertexts plus an
+AES-encrypted "decryptable available balance"; `spl-token display` prints them
+encrypted, and 5.6.1 exposes no decrypt subcommand, so **plaintext confidential
+balances were not independently verified**.
+
+### A required correction to the environment
+
+The validator's *bundled* Token-2022 rejected
+`ConfidentialTransferInstruction::Deposit` with `InvalidInstructionData` against
+spl-token-cli 5.6.1 — an on-chain program older than the client speaks. Fixed by
+starting the validator with `--clone-upgradeable-program TokenzQd… --url
+https://api.devnet.solana.com`, which runs **devnet's actual Token-2022**. This
+makes the local evidence directly relevant to devnet. Read-only fetch at genesis;
+nothing is sent to devnet.
+
+## 6a. THE OPEN QUESTION — why this is NO-GO
+
+Steps 4 and 5 (`configure-confidential-transfer-account`) invoke the ZK ElGamal
+program, as expected for a PubkeyValidity proof. **Step 9, the confidential
+transfer, does not.**
+
+A Token-2022 confidential transfer requires three proofs — ciphertext equality,
+grouped ciphertext validity, and a batched range proof. Verifying those costs on
+the order of 100k+ compute units, and inline proof data alone would exceed 538
+bytes. Observed: 538 bytes, 14,708 CU, Token-2022 as the only invoked program,
+one signature.
+
+Three readings, none yet confirmed:
+
+1. Token-2022 verifies these proofs via **curve25519 syscalls** rather than CPI
+   to the ZK program — plausible, but does not explain the compute figure.
+2. The CLI silently degraded to a non-confidential path — contradicted by the
+   recipient's public balance staying 0 and the credit counter incrementing.
+3. The measurement is wrong: the CLI sent more transactions than it printed, and
+   the harness captured only the last signature.
+
+**Reading 3 is the most likely and is the first thing to check** — by enumerating
+every transaction in the ledger for the slot range, rather than trusting the
+CLI's printed output.
+
+Until this is resolved, the claim "real ZK verification occurred in the transfer"
+is **not supported by the evidence**, and no size/compute headroom figure derived
+from step 9 can be trusted for Phase B's atomicity design. That is precisely the
+number Phase B needs, so Phase B stays closed.
 
 ## 5. What is NOT yet proven — the reason Phase A is incomplete
 
