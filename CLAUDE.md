@@ -138,7 +138,7 @@ Escrow vaults, not delegates — see `docs/ARCHITECTURE.md` §5.
 | `@coral-xyz/anchor` is the TS client | **Renamed** to `@anchor-lang/core` at 1.0. |
 | `anchor-spl` uses `spl-token-2022` ^11 | **No** — `spl-token-2022-interface` ^2. The heavyweight crate is client/test only. |
 | Exact-pinning `solana-*` dev deps | Breaks resolution (litesvm 0.10 needs `solana-keypair` ^3.1). Use caret ranges + committed `Cargo.lock`. |
-| "ZK ElGamal proof program is disabled" | **Stale.** Disabled 2025-06, audited, **re-enabled devnet 2026-04/05, mainnet 2026-06**. Verify against `solana-program/token-2022#657`, not blogs. |
+| "ZK ElGamal proof program is disabled" | Disabled 2025-06. **Do not trust any second-hand claim about re-enablement, including this repo's own earlier notes.** Feature accounts and `executable: true` are BOTH misleading. Only invoking the program is evidence — see `docs/M4_FEASIBILITY.md`. As of 2026-08-10 it **is invocable on devnet**. |
 | `#[interface]` for transfer hooks | **Removed in Anchor 1.x.** Use `#[instruction(discriminator = ExecuteInstruction::SPL_DISCRIMINATOR_SLICE)]`. Every tutorial is wrong about this. |
 | `Context<'a, 'b, 'c, 'info, T>` | **Anchor 1.1.2 has ONE lifetime**: `Context<'info, T<'info>>`. Needed whenever a handler touches `ctx.remaining_accounts`. |
 | `anchor_spl::token_interface::transfer_checked` works with a hook mint | **No.** It builds a fixed 4-account instruction and ignores `remaining_accounts`. Use `programs/veil-settlement/src/token_cpi.rs`. |

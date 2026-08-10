@@ -27,7 +27,7 @@ discards every account write it made. Put both transfers in one transaction and
 | Anchor 1.x trimmed its `solana_program` re-export shim | `anchor_lang::solana_program::hash` no longer exists. SHA-256 comes from `solana-sha256-hasher` directly. This is the kind of thing that makes a 2024 tutorial fail to compile. |
 | Anchor 1.x defaults to **Rust + LiteSVM** tests, not TypeScript/Mocha | The primary suite is Rust. TypeScript is used for the client, the frontend, and the confidential flows where the proof SDK is JS-only. |
 | `anchor-spl` 1.1.2 depends on `spl-token-2022-interface` ^2, not `spl-token-2022` ^11 | Program code uses the lightweight *interface* crates. The heavyweight `spl-token-2022` crate is a client/test dependency only. |
-| The ZK ElGamal proof program was disabled 2025-06, re-enabled 2026-04/05 | Confidential transfers **are** available on devnet again. Most search results still say otherwise; verify against `solana-program/token-2022#657`, not blogs. |
+| The ZK ElGamal proof program was disabled 2025-06 | **Verified by invocation 2026-08-10: it is live on devnet.** Do not infer this from feature accounts (they read "never re-enabled" on every cluster) or from `executable: true`. See `docs/M4_FEASIBILITY.md`. |
 | LiteSVM does not model native-program feature gates the way a validator does | Confidential tests run against a validator or devnet, not LiteSVM. |
 
 ---

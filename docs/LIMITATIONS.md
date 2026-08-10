@@ -72,3 +72,23 @@ underpins the whole M2 evidence base and is unverified.
 
 `create_quote` rejects `SettlementMode::ConfidentialCash` with
 `ConfidentialNotImplemented` rather than pretending.
+
+Phase A of M4 established that the ZK ElGamal Proof program **is live and
+invocable on devnet** (`docs/M4_FEASIBILITY.md`). It did **not** complete the
+confidential-transfer lifecycle, because the devnet faucet is IP rate-limited and
+the deploy wallet holds 0 SOL. So transaction size, compute cost and
+proof-context rent are **unmeasured**, and the central feasibility question —
+whether a confidential cash leg and a hooked bond leg fit in one atomic
+transaction — is **unanswered**.
+
+No privacy claim of any kind is made yet. The privacy threat model (Phase B) and
+implementation (Phase C) are deliberately not started.
+
+## A correction worth remembering
+
+From M0 until 2026-08-10 this repo asserted the ZK program had been "re-enabled
+devnet 2026-04/05, mainnet 2026-06", sourced from GitHub issue comments and never
+checked against a cluster. The conclusion happened to be right; the method was
+not. During the Phase A probe the *opposite* error nearly replaced it — feature
+accounts read enable → disable → never-re-enabled on every cluster, which would
+have produced a confident and wrong NO-GO. Only invoking the program settled it.

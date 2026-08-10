@@ -16,7 +16,7 @@ section beats a half-working confidential system that cannot be demonstrated.
 | **M1** Public DvP spine | Mock tokens, quote lifecycle, atomic two-leg settlement, conservation + replay + rollback tests | 🟢 **Core complete** (close_quote + expire_quote outstanding) |
 | **M2** Eligibility + lifecycle gate | Token-2022 bond, registry, transfer hook, approve/revoke/expire, substitution tests, full quote lifecycle, quarantine | ✅ **Complete** — 86 tests |
 | **M3** Quote integrity | Terms hash, nonce, domain separation, offchain signed RFQ, adversarial tests | ✅ **Complete** — 104 tests |
-| **M4** Confidential settlement | Confidential accounts, proofs, confidential cash leg, pending balances, invalid-proof tests | ⬜ |
+| **M4** Confidential settlement | Confidential accounts, proofs, confidential cash leg, pending balances, invalid-proof tests | 🟡 **Phase A partial** — capability GO, lifecycle blocked on devnet faucet |
 | **M5** Product | Frontend, seed/demo scripts, receipts, attack lab, error handling | ⬜ |
 | **M6** Hardening and release | Full suite, fuzz/property tests, dependency + secret review, compute/size measurements, devnet deploy, docs, demo video | ⬜ |
 
@@ -205,7 +205,9 @@ their own tokens. See `docs/LIMITATIONS.md`.
 
 Highest-uncertainty milestone. Timeboxed — see R2/R3.
 
-- [ ] Confirm ZK ElGamal availability on the chosen test cluster **first**
+- [x] Confirm ZK ElGamal availability on the chosen test cluster **first** — done,
+      see `docs/M4_FEASIBILITY.md`. Live on devnet; probe reproducible.
+- [ ] **BLOCKED:** devnet lifecycle spike — faucet IP rate-limited, wallet at 0 SOL
 - [ ] Confidential-transfer-enabled VUSD mint, configured token accounts
 - [ ] Client-side proof generation (`@solana/zk-sdk`)
 - [ ] Proof-context account lifecycle: create → verify → use → close
@@ -254,7 +256,7 @@ Severity × likelihood. Reviewed at every milestone boundary.
 | ID | Risk | Sev | Lik | Mitigation | Status |
 |---|---|---|---|---|---|
 | **R1** | Project path contains spaces (`PROJECTS /Veil DvP`), which breaks some Solana tooling | High | Med | **Tested at M0: `anchor build` and `cargo test` both work.** Watch for it in shell scripts — quote every path. | ✅ Retired |
-| **R2** | ZK ElGamal proof program unavailable on the chosen test cluster | High | Med | Verified re-enabled on devnet 2026-04/05 from the primary issue. Stock `solana-test-validator` may still not enable it — confirm empirically **before** writing M4 code. | 🟡 Open |
+| **R2** | ZK ElGamal proof program unavailable on the chosen test cluster | High | Med | **Resolved 2026-08-10 by invocation probe**: live on devnet and in LiteSVM. The earlier "re-enabled per GitHub issue" claim was unverified and is corrected in `docs/M4_FEASIBILITY.md`. | ✅ Retired |
 | **R3** | Two confidential legs exceed transaction size / compute limits | Med | **High** | Expected. Fallback is already specified: public bond + confidential cash, constraint measured and documented. | 🟡 Open |
 | **R4** | Anchor 1.x is young; sparse documentation and examples, most tutorials target 0.30/0.31 | Med | High | Read the generated template and crate sources rather than blogs. Already burned us once (`solana_program::hash`). | 🟡 Open |
 | **R5** | Transfer hook interacts badly with confidential transfers on the same trade | Med | Med | Deliberate design split: hook on the bond, confidentiality on the cash. They never apply to the same mint. | 🟢 Mitigated by design |

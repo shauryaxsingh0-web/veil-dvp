@@ -78,3 +78,7 @@ path = "integration/rfq.rs"
 [[test]]
 name = "adversarial_rfq"
 path = "adversarial/rfq.rs"
+
+[[test]]
+name = "confidential_zk_probe"
+path = "confidential/zk_probe.rs"

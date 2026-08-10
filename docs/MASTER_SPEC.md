@@ -235,16 +235,22 @@ homemade cryptography.
 ### 7.1 Verified status (2026-08-10)
 
 The **ZK ElGamal Proof Program** (`ZkE1Gama1Proof11111111111111111111111111111`) was disabled in
-June 2025 after a soundness bug. It has since been audited by Code4rena, Least Authority,
-ZkSecurity, Trail of Bits and Qedit, and **re-enabled**: testnet and devnet in April–May 2026,
-mainnet in June 2026. Confidential transfers are therefore **available on devnet** for this
-project. This was confirmed from the primary tracking issue
-(`solana-program/token-2022#657`), not from secondary tutorials — general web search results on
-this topic are badly out of date and still claim the program is disabled.
+June 2025 after a soundness bug, then audited by Code4rena, Least Authority, ZkSecurity, Trail of
+Bits and Qedit.
 
-**Known local-testing constraint:** a stock `solana-test-validator` does not necessarily enable
-the ZK ElGamal Proof program. Confidential tests may need devnet or a mainnet-forking validator
-(surfpool). This is recorded as risk **R2** and will be resolved empirically in Milestone 4.
+**Corrected 2026-08-10.** Earlier revisions of this document asserted it was "re-enabled devnet
+2026-04/05, mainnet 2026-06", sourced from comments on `solana-program/token-2022#657`. That was
+never verified against a cluster and should not have been stated as fact.
+
+What is actually true, established by invoking the program (see `docs/M4_FEASIBILITY.md`): it **is
+a live, invocable builtin on devnet** as of 2026-08-10. Two things that look like evidence are
+not: the program account reads `executable: true` regardless, and the feature accounts read
+enable → disable → never-re-enabled on *every* cluster, which would wrongly suggest NO-GO.
+
+**Local testing:** LiteSVM's default feature set registers the builtin, and a probe there
+produces byte-identical logs to devnet (`tests/confidential/zk_probe.rs`). Risk **R2 is resolved
+in the favourable direction**; what remains unmeasured is transaction size, compute and
+proof-context rent.
 
 ### 7.2 Objective, in priority order
 
