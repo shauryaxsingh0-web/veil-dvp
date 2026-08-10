@@ -1,0 +1,1432 @@
+{
+  "schema": "veil-dvp/m4-local-lifecycle/2",
+  "evidence_tier": "LOCAL VALIDATOR (ephemeral). NOT devnet evidence. Signatures exist only in a throwaway ledger.",
+  "capture_method": "exhaustive block enumeration over each logical step's slot window; CLI stdout used only as a cross-check",
+  "environment": {
+    "solana_test_validator": "4.1.2",
+    "spl_token_cli": "5.6.1",
+    "rpc": "http://127.0.0.1:8971",
+    "token_2022": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+    "zk_elgamal_proof_program": "ZkE1Gama1Proof11111111111111111111111111111",
+    "token_2022_source": "cloned from devnet at genesis"
+  },
+  "accounts": {
+    "mint": "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m",
+    "sender_token_account": "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+    "recipient_token_account": "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2",
+    "sender_wallet": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+    "recipient_wallet": "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B"
+  },
+  "logical_steps": [
+    {
+      "step": 1,
+      "stage": "setup",
+      "description": "create mock VUSD mint (6dp, confidential auto-approve)",
+      "printed_signature": "61EVnLXNYme8dGo3GG8nUG6z2vpHKNQxiECzyKLmz2szmmiSnoYYCt98z1LLQGPQXq1xSVxySzTWBjRux2PmhPLX",
+      "ok": true,
+      "slot_before": 7,
+      "slot_after": 12
+    },
+    {
+      "step": 2,
+      "stage": "setup",
+      "description": "create sender token account",
+      "printed_signature": "2NRNn4jSRMrJRaxdpjPzPL94q6dhEXMMXXdjGDoJazVHivhcjWTM6ATgmyHSs59WNk11xoHjbyv71Vne6Uz3RGF6",
+      "ok": true,
+      "slot_before": 12,
+      "slot_after": 18
+    },
+    {
+      "step": 3,
+      "stage": "setup",
+      "description": "create recipient token account",
+      "printed_signature": "45JoZF3YALgLkAaAgesd6Bu12RPUfe8k3r85MBLvvtNaSrvvoU4TgYvzxNkuoi6rZbAKKGTr3rvRdp9rb94QJn8j",
+      "ok": true,
+      "slot_before": 18,
+      "slot_after": 23
+    },
+    {
+      "step": 4,
+      "stage": "setup",
+      "description": "configure sender confidential account",
+      "printed_signature": "4TLL8NkmVd2x26oemAX8sCk5VEeZ4bxpV7FsrCjiw3R51PBMFUVmE2UCJBe2iM7BwDaY6PiKBkjrSBKnh4V415vD",
+      "ok": true,
+      "slot_before": 24,
+      "slot_after": 30
+    },
+    {
+      "step": 5,
+      "stage": "setup",
+      "description": "configure recipient confidential account",
+      "printed_signature": "5nroW3JxtpQ11J9QmyUTkptNFUsJr7RWS9wu3UN5UDLTHALcx3aYXJeRgpZjLZSdTL7MsV1CUXDGGup4Nmk62kAS",
+      "ok": true,
+      "slot_before": 30,
+      "slot_after": 36
+    },
+    {
+      "step": 6,
+      "stage": "setup",
+      "description": "mint 1000.000000 public VUSD to sender",
+      "printed_signature": "4CRQEndmP4ZC7BNh71pZTYuva6MaaZuFoVn8h8RdU1EDY9fWQBGuyWMmFcSxeLDHCYtifNYLuKZmfS62ejPPTmou",
+      "ok": true,
+      "slot_before": 37,
+      "slot_after": 42
+    },
+    {
+      "step": 7,
+      "stage": "deposit",
+      "description": "deposit 600.000000 into sender confidential pending",
+      "printed_signature": "eTpb1UuKibeuW3tRJRfnviU3V4BEBKcqxcqCX6CQAgbXQQJiQARiXZ5Dwm1UgGekKPf2vdXr2os6xEibJ9EecZC",
+      "ok": true,
+      "slot_before": 42,
+      "slot_after": 48
+    },
+    {
+      "step": 8,
+      "stage": "apply",
+      "description": "apply sender pending balance",
+      "printed_signature": "49FtiM4sjRE9Yxy6D8bJ7juwf8RFemAG5qyLG6x4YXTR1F18L6YDbE4xHHYSocj2AmKm4UJKZPf6HkPtgnDdCmai",
+      "ok": true,
+      "slot_before": 48,
+      "slot_after": 54
+    },
+    {
+      "step": 9,
+      "stage": "transfer",
+      "description": "CONFIDENTIAL transfer 125.250000 to recipient",
+      "printed_signature": "4H7i7PwxNtiKgjRNRDd1U1SDGoEAKmKniMUjgiqBbmd4LuRdt8FUwhE92UpYGLgQScpvpdpeb5j5RvnpF2nMhHJK",
+      "ok": true,
+      "slot_before": 54,
+      "slot_after": 62
+    },
+    {
+      "step": 10,
+      "stage": "apply",
+      "description": "apply recipient pending balance",
+      "printed_signature": "4hMDTx2hDVuEYvaD5dwkxqhJBRDciboaYUPLHexfPSryJmpj6fwqVGCSp678V916WChLufQQosJZ4nDJbjS7hPF9",
+      "ok": true,
+      "slot_before": 63,
+      "slot_after": 68
+    }
+  ],
+  "transactions": [
+    {
+      "slot": 8,
+      "block_time": 1786380852,
+      "signature": "61EVnLXNYme8dGo3GG8nUG6z2vpHKNQxiECzyKLmz2szmmiSnoYYCt98z1LLQGPQXq1xSVxySzTWBjRux2PmhPLX",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m"
+      ],
+      "top_level_programs": [
+        "11111111111111111111111111111111",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "111111\u2026:69B",
+        "Tokenz\u2026:91B",
+        "Tokenz\u2026:47B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m",
+        "11111111111111111111111111111111",
+        "SysvarRent111111111111111111111111111111111",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m"
+      ],
+      "writable_count": 2,
+      "account_count": 5,
+      "compute_units": 2959,
+      "fee": 10000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 100000000000,
+          "post": 99997463520,
+          "delta": -2536480
+        },
+        {
+          "account": "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m",
+          "pre": 0,
+          "post": 2526480,
+          "delta": 2526480
+        }
+      ],
+      "accounts_created": [
+        {
+          "account": "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m",
+          "lamports": 2526480
+        }
+      ],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": false,
+      "logs": [
+        "Program 11111111111111111111111111111111 invoke [1]",
+        "Program 11111111111111111111111111111111 success",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program log: ConfidentialTransferInstruction::InitializeMint",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 927 of 402850 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program log: Instruction: InitializeMint",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1882 of 401923 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+      ],
+      "serialized_bytes": 494,
+      "logical_step": 1,
+      "logical_stage": "setup",
+      "logical_description": "create mock VUSD mint (6dp, confidential auto-approve)",
+      "transaction_index_within_step": 0
+    },
+    {
+      "slot": 13,
+      "block_time": 1786380854,
+      "signature": "2NRNn4jSRMrJRaxdpjPzPL94q6dhEXMMXXdjGDoJazVHivhcjWTM6ATgmyHSs59WNk11xoHjbyv71Vne6Uz3RGF6",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS"
+      ],
+      "top_level_programs": [
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+      ],
+      "inner_programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "11111111111111111111111111111111"
+      ],
+      "instruction_names": [
+        "AToken\u2026:1B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+        "11111111111111111111111111111111",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m",
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf"
+      ],
+      "writable_count": 2,
+      "account_count": 6,
+      "compute_units": 16846,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99997463520,
+          "post": 99995384440,
+          "delta": -2079080
+        },
+        {
+          "account": "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+          "pre": 0,
+          "post": 2074080,
+          "delta": 2074080
+        }
+      ],
+      "accounts_created": [
+        {
+          "account": "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+          "lamports": 2074080
+        }
+      ],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": false,
+      "logs": [
+        "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL invoke [1]",
+        "Program log: Create",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+        "Program log: Instruction: GetAccountDataSize",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1447 of 194745 compute units",
+        "Program return: TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb qgAAAAAAAAA=",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program log: Initialize the associated token account",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+        "Program log: Instruction: InitializeImmutableOwner",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 736 of 188476 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+        "Program log: Instruction: InitializeAccount3",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1969 of 185406 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+        "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL consumed 16846 of 200000 compute units",
+        "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL success"
+      ],
+      "serialized_bytes": 304,
+      "logical_step": 2,
+      "logical_stage": "setup",
+      "logical_description": "create sender token account",
+      "transaction_index_within_step": 0
+    },
+    {
+      "slot": 19,
+      "block_time": 1786380857,
+      "signature": "45JoZF3YALgLkAaAgesd6Bu12RPUfe8k3r85MBLvvtNaSrvvoU4TgYvzxNkuoi6rZbAKKGTr3rvRdp9rb94QJn8j",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS"
+      ],
+      "top_level_programs": [
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+      ],
+      "inner_programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "11111111111111111111111111111111"
+      ],
+      "instruction_names": [
+        "AToken\u2026:1B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2",
+        "11111111111111111111111111111111",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m",
+        "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B",
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2"
+      ],
+      "writable_count": 2,
+      "account_count": 7,
+      "compute_units": 18447,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99995384440,
+          "post": 99993305360,
+          "delta": -2079080
+        },
+        {
+          "account": "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2",
+          "pre": 0,
+          "post": 2074080,
+          "delta": 2074080
+        }
+      ],
+      "accounts_created": [
+        {
+          "account": "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2",
+          "lamports": 2074080
+        }
+      ],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": false,
+      "logs": [
+        "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL invoke [1]",
+        "Program log: Create",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+        "Program log: Instruction: GetAccountDataSize",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1447 of 193167 compute units",
+        "Program return: TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb qgAAAAAAAAA=",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program log: Initialize the associated token account",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+        "Program log: Instruction: InitializeImmutableOwner",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 736 of 186898 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+        "Program log: Instruction: InitializeAccount3",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1969 of 183826 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+        "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL consumed 18447 of 200000 compute units",
+        "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL success"
+      ],
+      "serialized_bytes": 336,
+      "logical_step": 3,
+      "logical_stage": "setup",
+      "logical_description": "create recipient token account",
+      "transaction_index_within_step": 0
+    },
+    {
+      "slot": 25,
+      "block_time": 1786380860,
+      "signature": "2UXb8AcUNTo2Umr64QkxU7kBVKvFqXNE5Tf6CUZcPcmFfYYi4HqLn83q7dhi4TrhnTeRQc78EZdP6eCQ7YcBcj77",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS"
+      ],
+      "top_level_programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "inner_programs": [
+        "11111111111111111111111111111111"
+      ],
+      "instruction_names": [
+        "Tokenz\u2026:4B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+        "11111111111111111111111111111111",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf"
+      ],
+      "writable_count": 2,
+      "account_count": 4,
+      "compute_units": 4775,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99993305360,
+          "post": 99991219320,
+          "delta": -2086040
+        },
+        {
+          "account": "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+          "pre": 2074080,
+          "post": 4155120,
+          "delta": 2081040
+        }
+      ],
+      "accounts_created": [],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": false,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program log: Instruction: Reallocate",
+        "Program log: account needs resize, +299 bytes",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 4775 of 200000 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+      ],
+      "serialized_bytes": 240,
+      "logical_step": 4,
+      "logical_stage": "setup",
+      "logical_description": "configure sender confidential account",
+      "transaction_index_within_step": 0
+    },
+    {
+      "slot": 26,
+      "block_time": 1786380860,
+      "signature": "4TLL8NkmVd2x26oemAX8sCk5VEeZ4bxpV7FsrCjiw3R51PBMFUVmE2UCJBe2iM7BwDaY6PiKBkjrSBKnh4V415vD",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS"
+      ],
+      "top_level_programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "Tokenz\u2026:64B",
+        "ZkE1Ga\u2026:132B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+        "Sysvar1nstructions1111111111111111111111111",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "ZkE1Gama1Proof11111111111111111111111111111",
+        "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf"
+      ],
+      "writable_count": 2,
+      "account_count": 6,
+      "compute_units": 5062,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99991219320,
+          "post": 99991214320,
+          "delta": -5000
+        }
+      ],
+      "accounts_created": [],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": true,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program log: ConfidentialTransferInstruction::ConfigureAccount",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 2462 of 400000 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 invoke [1]",
+        "VerifyPubkeyValidity",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 success"
+      ],
+      "serialized_bytes": 448,
+      "logical_step": 4,
+      "logical_stage": "setup",
+      "logical_description": "configure sender confidential account",
+      "transaction_index_within_step": 1
+    },
+    {
+      "slot": 31,
+      "block_time": 1786380863,
+      "signature": "4Ca7hGmbCNRWuNeYuBNfGsrLwjETU9VAH2rG7VoQ3F2kVMeLJ6qeyR72NpAjknvmCjfFnVqvTpaKnLGGVzcyozrX",
+      "fee_payer": "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B",
+      "signers": [
+        "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B"
+      ],
+      "top_level_programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "inner_programs": [
+        "11111111111111111111111111111111"
+      ],
+      "instruction_names": [
+        "Tokenz\u2026:4B"
+      ],
+      "account_keys": [
+        "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B",
+        "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2",
+        "11111111111111111111111111111111",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "writable_accounts": [
+        "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B",
+        "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2"
+      ],
+      "writable_count": 2,
+      "account_count": 4,
+      "compute_units": 4775,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B",
+          "pre": 100000000000,
+          "post": 99997913960,
+          "delta": -2086040
+        },
+        {
+          "account": "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2",
+          "pre": 2074080,
+          "post": 4155120,
+          "delta": 2081040
+        }
+      ],
+      "accounts_created": [],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": false,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program log: Instruction: Reallocate",
+        "Program log: account needs resize, +299 bytes",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 4775 of 200000 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+      ],
+      "serialized_bytes": 240,
+      "logical_step": 5,
+      "logical_stage": "setup",
+      "logical_description": "configure recipient confidential account",
+      "transaction_index_within_step": 0
+    },
+    {
+      "slot": 32,
+      "block_time": 1786380863,
+      "signature": "5nroW3JxtpQ11J9QmyUTkptNFUsJr7RWS9wu3UN5UDLTHALcx3aYXJeRgpZjLZSdTL7MsV1CUXDGGup4Nmk62kAS",
+      "fee_payer": "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B",
+      "signers": [
+        "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B"
+      ],
+      "top_level_programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "Tokenz\u2026:64B",
+        "ZkE1Ga\u2026:132B"
+      ],
+      "account_keys": [
+        "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B",
+        "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2",
+        "Sysvar1nstructions1111111111111111111111111",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "ZkE1Gama1Proof11111111111111111111111111111",
+        "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m"
+      ],
+      "writable_accounts": [
+        "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B",
+        "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2"
+      ],
+      "writable_count": 2,
+      "account_count": 6,
+      "compute_units": 5062,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B",
+          "pre": 99997913960,
+          "post": 99997908960,
+          "delta": -5000
+        }
+      ],
+      "accounts_created": [],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": true,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program log: ConfidentialTransferInstruction::ConfigureAccount",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 2462 of 400000 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 invoke [1]",
+        "VerifyPubkeyValidity",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 success"
+      ],
+      "serialized_bytes": 448,
+      "logical_step": 5,
+      "logical_stage": "setup",
+      "logical_description": "configure recipient confidential account",
+      "transaction_index_within_step": 1
+    },
+    {
+      "slot": 38,
+      "block_time": 1786380866,
+      "signature": "4CRQEndmP4ZC7BNh71pZTYuva6MaaZuFoVn8h8RdU1EDY9fWQBGuyWMmFcSxeLDHCYtifNYLuKZmfS62ejPPTmou",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS"
+      ],
+      "top_level_programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "Tokenz\u2026:13B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf"
+      ],
+      "writable_count": 3,
+      "account_count": 4,
+      "compute_units": 1557,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99991214320,
+          "post": 99991209320,
+          "delta": -5000
+        }
+      ],
+      "accounts_created": [],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": false,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program log: Instruction: MintToChecked",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1557 of 200000 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+      ],
+      "serialized_bytes": 246,
+      "logical_step": 6,
+      "logical_stage": "setup",
+      "logical_description": "mint 1000.000000 public VUSD to sender",
+      "transaction_index_within_step": 0
+    },
+    {
+      "slot": 43,
+      "block_time": 1786380869,
+      "signature": "eTpb1UuKibeuW3tRJRfnviU3V4BEBKcqxcqCX6CQAgbXQQJiQARiXZ5Dwm1UgGekKPf2vdXr2os6xEibJ9EecZC",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS"
+      ],
+      "top_level_programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "Tokenz\u2026:15B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf"
+      ],
+      "writable_count": 2,
+      "account_count": 4,
+      "compute_units": 9961,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99991209320,
+          "post": 99991204320,
+          "delta": -5000
+        }
+      ],
+      "accounts_created": [],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": false,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program log: ConfidentialTransferInstruction::Deposit",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 9961 of 200000 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+      ],
+      "serialized_bytes": 247,
+      "logical_step": 7,
+      "logical_stage": "deposit",
+      "logical_description": "deposit 600.000000 into sender confidential pending",
+      "transaction_index_within_step": 0
+    },
+    {
+      "slot": 49,
+      "block_time": 1786380872,
+      "signature": "49FtiM4sjRE9Yxy6D8bJ7juwf8RFemAG5qyLG6x4YXTR1F18L6YDbE4xHHYSocj2AmKm4UJKZPf6HkPtgnDdCmai",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS"
+      ],
+      "top_level_programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "Tokenz\u2026:63B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf"
+      ],
+      "writable_count": 2,
+      "account_count": 3,
+      "compute_units": 8021,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99991204320,
+          "post": 99991199320,
+          "delta": -5000
+        }
+      ],
+      "accounts_created": [],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": false,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program log: ConfidentialTransferInstruction::ApplyPendingBalance",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 8021 of 200000 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+      ],
+      "serialized_bytes": 249,
+      "logical_step": 8,
+      "logical_stage": "apply",
+      "logical_description": "apply sender pending balance",
+      "transaction_index_within_step": 0
+    },
+    {
+      "slot": 55,
+      "block_time": 1786380875,
+      "signature": "3QbU3ULWHvJ2dPWmWznBFGpWrdVy6jgbFLf4Tr9WVFJZzcfdTjhWCYs5DMjWTHWopPx6EvqDKGyQqeVEpSf99V4q",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "8PjTWDBwhdTitVB3gs72NjXrvDTk8fgZnnBa7VifyzVS"
+      ],
+      "top_level_programs": [
+        "11111111111111111111111111111111"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "111111\u2026:70B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "8PjTWDBwhdTitVB3gs72NjXrvDTk8fgZnnBa7VifyzVS",
+        "11111111111111111111111111111111"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "8PjTWDBwhdTitVB3gs72NjXrvDTk8fgZnnBa7VifyzVS"
+      ],
+      "writable_count": 2,
+      "account_count": 3,
+      "compute_units": 150,
+      "fee": 10000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99991199320,
+          "post": 99988231320,
+          "delta": -2968000
+        },
+        {
+          "account": "8PjTWDBwhdTitVB3gs72NjXrvDTk8fgZnnBa7VifyzVS",
+          "pre": 0,
+          "post": 2958000,
+          "delta": 2958000
+        }
+      ],
+      "accounts_created": [
+        {
+          "account": "8PjTWDBwhdTitVB3gs72NjXrvDTk8fgZnnBa7VifyzVS",
+          "lamports": 2958000
+        }
+      ],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": false,
+      "logs": [
+        "Program 11111111111111111111111111111111 invoke [1]",
+        "Program 11111111111111111111111111111111 success"
+      ],
+      "serialized_bytes": 319,
+      "logical_step": 9,
+      "logical_stage": "transfer",
+      "logical_description": "CONFIDENTIAL transfer 125.250000 to recipient",
+      "transaction_index_within_step": 0
+    },
+    {
+      "slot": 55,
+      "block_time": 1786380875,
+      "signature": "4cafxxGdR9HDF642NiuPMCQwaNEyeyo77NAX44Y4gHispp8m3dQhttodgF4jHL7JeMVnfogowYepSgurMBkYJ487",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "3BhyVjvGHs3iXvqzzZ4wgJgRUgCihZhfwrUgQuMUfVFu"
+      ],
+      "top_level_programs": [
+        "11111111111111111111111111111111",
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "111111\u2026:70B",
+        "ZkE1Ga\u2026:438B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "3BhyVjvGHs3iXvqzzZ4wgJgRUgCihZhfwrUgQuMUfVFu",
+        "11111111111111111111111111111111",
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "3BhyVjvGHs3iXvqzzZ4wgJgRUgCihZhfwrUgQuMUfVFu"
+      ],
+      "writable_count": 2,
+      "account_count": 4,
+      "compute_units": 6550,
+      "fee": 10000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99988231320,
+          "post": 99986209880,
+          "delta": -2021440
+        },
+        {
+          "account": "3BhyVjvGHs3iXvqzzZ4wgJgRUgCihZhfwrUgQuMUfVFu",
+          "pre": 0,
+          "post": 2011440,
+          "delta": 2011440
+        }
+      ],
+      "accounts_created": [
+        {
+          "account": "3BhyVjvGHs3iXvqzzZ4wgJgRUgCihZhfwrUgQuMUfVFu",
+          "lamports": 2011440
+        }
+      ],
+      "accounts_closed": [],
+      "proof_contexts_created": [
+        "3BhyVjvGHs3iXvqzzZ4wgJgRUgCihZhfwrUgQuMUfVFu"
+      ],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": true,
+      "logs": [
+        "Program 11111111111111111111111111111111 invoke [1]",
+        "Program 11111111111111111111111111111111 success",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 invoke [1]",
+        "VerifyCiphertextCommitmentEquality",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 success"
+      ],
+      "serialized_bytes": 678,
+      "logical_step": 9,
+      "logical_stage": "transfer",
+      "logical_description": "CONFIDENTIAL transfer 125.250000 to recipient",
+      "transaction_index_within_step": 1
+    },
+    {
+      "slot": 55,
+      "block_time": 1786380875,
+      "signature": "4uA6SnPf4qFqoiaX5QURwjKDCmXCFfSV8RgzMyUCrXweN4TYqjPZHcmwWsmwfTHJxXR1BQ9wTWbAqoxKL2gWjWin",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "5qeWuTEtGmCCtEWqaMWJCbp29UsWP5FXawqCtcxcM1Yj"
+      ],
+      "top_level_programs": [
+        "11111111111111111111111111111111",
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "111111\u2026:70B",
+        "ZkE1Ga\u2026:744B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "5qeWuTEtGmCCtEWqaMWJCbp29UsWP5FXawqCtcxcM1Yj",
+        "11111111111111111111111111111111",
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "5qeWuTEtGmCCtEWqaMWJCbp29UsWP5FXawqCtcxcM1Yj"
+      ],
+      "writable_count": 2,
+      "account_count": 4,
+      "compute_units": 16550,
+      "fee": 10000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99986209880,
+          "post": 99982629400,
+          "delta": -3580480
+        },
+        {
+          "account": "5qeWuTEtGmCCtEWqaMWJCbp29UsWP5FXawqCtcxcM1Yj",
+          "pre": 0,
+          "post": 3570480,
+          "delta": 3570480
+        }
+      ],
+      "accounts_created": [
+        {
+          "account": "5qeWuTEtGmCCtEWqaMWJCbp29UsWP5FXawqCtcxcM1Yj",
+          "lamports": 3570480
+        }
+      ],
+      "accounts_closed": [],
+      "proof_contexts_created": [
+        "5qeWuTEtGmCCtEWqaMWJCbp29UsWP5FXawqCtcxcM1Yj"
+      ],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": true,
+      "logs": [
+        "Program 11111111111111111111111111111111 invoke [1]",
+        "Program 11111111111111111111111111111111 success",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 invoke [1]",
+        "VerifyBatchedGroupedCiphertext3HandlesValidity",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 success"
+      ],
+      "serialized_bytes": 902,
+      "logical_step": 9,
+      "logical_stage": "transfer",
+      "logical_description": "CONFIDENTIAL transfer 125.250000 to recipient",
+      "transaction_index_within_step": 2
+    },
+    {
+      "slot": 56,
+      "block_time": 1786380875,
+      "signature": "3Qymsmjd6r4mj8bUVqZLVyBERiWK5JU3Dw4aze9fUXMwEGG4a4s4mJdvyrTzYFusxUUy53qwurbsS888c8gxDBSA",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS"
+      ],
+      "top_level_programs": [
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "ZkE1Ga\u2026:1367B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "8PjTWDBwhdTitVB3gs72NjXrvDTk8fgZnnBa7VifyzVS",
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "8PjTWDBwhdTitVB3gs72NjXrvDTk8fgZnnBa7VifyzVS"
+      ],
+      "writable_count": 2,
+      "account_count": 3,
+      "compute_units": 200000,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99982629400,
+          "post": 99982624400,
+          "delta": -5000
+        }
+      ],
+      "accounts_created": [],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": true,
+      "logs": [
+        "Program ZkE1Gama1Proof11111111111111111111111111111 invoke [1]",
+        "VerifyBatchedRangeProofU128",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 success"
+      ],
+      "serialized_bytes": 1205,
+      "logical_step": 9,
+      "logical_stage": "transfer",
+      "logical_description": "CONFIDENTIAL transfer 125.250000 to recipient",
+      "transaction_index_within_step": 3
+    },
+    {
+      "slot": 57,
+      "block_time": 1786380876,
+      "signature": "4H7i7PwxNtiKgjRNRDd1U1SDGoEAKmKniMUjgiqBbmd4LuRdt8FUwhE92UpYGLgQScpvpdpeb5j5RvnpF2nMhHJK",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS"
+      ],
+      "top_level_programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "Tokenz\u2026:231B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m",
+        "3BhyVjvGHs3iXvqzzZ4wgJgRUgCihZhfwrUgQuMUfVFu",
+        "5qeWuTEtGmCCtEWqaMWJCbp29UsWP5FXawqCtcxcM1Yj",
+        "8PjTWDBwhdTitVB3gs72NjXrvDTk8fgZnnBa7VifyzVS"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf"
+      ],
+      "writable_count": 3,
+      "account_count": 8,
+      "compute_units": 14708,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99982624400,
+          "post": 99982619400,
+          "delta": -5000
+        }
+      ],
+      "accounts_created": [],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": false,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program log: ConfidentialTransferInstruction::Transfer",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 14708 of 200000 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+      ],
+      "serialized_bytes": 538,
+      "logical_step": 9,
+      "logical_stage": "transfer",
+      "logical_description": "CONFIDENTIAL transfer 125.250000 to recipient",
+      "transaction_index_within_step": 4
+    },
+    {
+      "slot": 58,
+      "block_time": 1786380876,
+      "signature": "3YXsXMP5jJUMY9ju89x42jtjSYYjapSvSHbZ46rY1Evehm55EdSXAGhNouRjL5wKJTXVxPofeMPCxPbvAur75Dvq",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS"
+      ],
+      "top_level_programs": [
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "ZkE1Ga\u2026:1B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "5qeWuTEtGmCCtEWqaMWJCbp29UsWP5FXawqCtcxcM1Yj",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "5qeWuTEtGmCCtEWqaMWJCbp29UsWP5FXawqCtcxcM1Yj",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf"
+      ],
+      "writable_count": 3,
+      "account_count": 4,
+      "compute_units": 3300,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99982619400,
+          "post": 99982614400,
+          "delta": -5000
+        },
+        {
+          "account": "5qeWuTEtGmCCtEWqaMWJCbp29UsWP5FXawqCtcxcM1Yj",
+          "pre": 3570480,
+          "post": 0,
+          "delta": -3570480
+        },
+        {
+          "account": "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+          "pre": 4155120,
+          "post": 7725600,
+          "delta": 3570480
+        }
+      ],
+      "accounts_created": [],
+      "accounts_closed": [
+        {
+          "account": "5qeWuTEtGmCCtEWqaMWJCbp29UsWP5FXawqCtcxcM1Yj",
+          "lamports_reclaimed": 3570480
+        }
+      ],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [
+        "5qeWuTEtGmCCtEWqaMWJCbp29UsWP5FXawqCtcxcM1Yj"
+      ],
+      "proof_contexts_closed": [
+        "5qeWuTEtGmCCtEWqaMWJCbp29UsWP5FXawqCtcxcM1Yj"
+      ],
+      "invokes_zk": true,
+      "logs": [
+        "Program ZkE1Gama1Proof11111111111111111111111111111 invoke [1]",
+        "CloseContextState",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 success"
+      ],
+      "serialized_bytes": 237,
+      "logical_step": 9,
+      "logical_stage": "transfer",
+      "logical_description": "CONFIDENTIAL transfer 125.250000 to recipient",
+      "transaction_index_within_step": 5
+    },
+    {
+      "slot": 58,
+      "block_time": 1786380876,
+      "signature": "5ESywKxh7xPQEmLDj6Rd5LVCRgBYtHQYhVKSvUEmZEenyQTm92QuNidE72bYp89bPm1eVudtRcg64vpF4myjUjk6",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS"
+      ],
+      "top_level_programs": [
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "ZkE1Ga\u2026:1B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+        "8PjTWDBwhdTitVB3gs72NjXrvDTk8fgZnnBa7VifyzVS",
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+        "8PjTWDBwhdTitVB3gs72NjXrvDTk8fgZnnBa7VifyzVS"
+      ],
+      "writable_count": 3,
+      "account_count": 4,
+      "compute_units": 3300,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99982609400,
+          "post": 99982604400,
+          "delta": -5000
+        },
+        {
+          "account": "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+          "pre": 9737040,
+          "post": 12695040,
+          "delta": 2958000
+        },
+        {
+          "account": "8PjTWDBwhdTitVB3gs72NjXrvDTk8fgZnnBa7VifyzVS",
+          "pre": 2958000,
+          "post": 0,
+          "delta": -2958000
+        }
+      ],
+      "accounts_created": [],
+      "accounts_closed": [
+        {
+          "account": "8PjTWDBwhdTitVB3gs72NjXrvDTk8fgZnnBa7VifyzVS",
+          "lamports_reclaimed": 2958000
+        }
+      ],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [
+        "8PjTWDBwhdTitVB3gs72NjXrvDTk8fgZnnBa7VifyzVS"
+      ],
+      "invokes_zk": true,
+      "logs": [
+        "Program ZkE1Gama1Proof11111111111111111111111111111 invoke [1]",
+        "CloseContextState",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 success"
+      ],
+      "serialized_bytes": 237,
+      "logical_step": 9,
+      "logical_stage": "transfer",
+      "logical_description": "CONFIDENTIAL transfer 125.250000 to recipient",
+      "transaction_index_within_step": 6
+    },
+    {
+      "slot": 58,
+      "block_time": 1786380876,
+      "signature": "9cCQ44Xpr7TTuW8WZGKNXtL2aytbpsKSAkH6VP2yoRD1XBGDQavDtj9yB8yvJbN8YaCjaQ4JYcwp8ox1ZXHbN5Q",
+      "fee_payer": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+      "signers": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS"
+      ],
+      "top_level_programs": [
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "ZkE1Ga\u2026:1B"
+      ],
+      "account_keys": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "3BhyVjvGHs3iXvqzzZ4wgJgRUgCihZhfwrUgQuMUfVFu",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+        "ZkE1Gama1Proof11111111111111111111111111111"
+      ],
+      "writable_accounts": [
+        "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+        "3BhyVjvGHs3iXvqzzZ4wgJgRUgCihZhfwrUgQuMUfVFu",
+        "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf"
+      ],
+      "writable_count": 3,
+      "account_count": 4,
+      "compute_units": 3300,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS",
+          "pre": 99982614400,
+          "post": 99982609400,
+          "delta": -5000
+        },
+        {
+          "account": "3BhyVjvGHs3iXvqzzZ4wgJgRUgCihZhfwrUgQuMUfVFu",
+          "pre": 2011440,
+          "post": 0,
+          "delta": -2011440
+        },
+        {
+          "account": "66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf",
+          "pre": 7725600,
+          "post": 9737040,
+          "delta": 2011440
+        }
+      ],
+      "accounts_created": [],
+      "accounts_closed": [
+        {
+          "account": "3BhyVjvGHs3iXvqzzZ4wgJgRUgCihZhfwrUgQuMUfVFu",
+          "lamports_reclaimed": 2011440
+        }
+      ],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [
+        "3BhyVjvGHs3iXvqzzZ4wgJgRUgCihZhfwrUgQuMUfVFu"
+      ],
+      "proof_contexts_closed": [
+        "3BhyVjvGHs3iXvqzzZ4wgJgRUgCihZhfwrUgQuMUfVFu"
+      ],
+      "invokes_zk": true,
+      "logs": [
+        "Program ZkE1Gama1Proof11111111111111111111111111111 invoke [1]",
+        "CloseContextState",
+        "Program ZkE1Gama1Proof11111111111111111111111111111 success"
+      ],
+      "serialized_bytes": 237,
+      "logical_step": 9,
+      "logical_stage": "transfer",
+      "logical_description": "CONFIDENTIAL transfer 125.250000 to recipient",
+      "transaction_index_within_step": 7
+    },
+    {
+      "slot": 64,
+      "block_time": 1786380879,
+      "signature": "4hMDTx2hDVuEYvaD5dwkxqhJBRDciboaYUPLHexfPSryJmpj6fwqVGCSp678V916WChLufQQosJZ4nDJbjS7hPF9",
+      "fee_payer": "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B",
+      "signers": [
+        "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B"
+      ],
+      "top_level_programs": [
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "inner_programs": [],
+      "instruction_names": [
+        "Tokenz\u2026:63B"
+      ],
+      "account_keys": [
+        "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B",
+        "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+      ],
+      "writable_accounts": [
+        "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B",
+        "3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2"
+      ],
+      "writable_count": 2,
+      "account_count": 3,
+      "compute_units": 8021,
+      "fee": 5000,
+      "err": null,
+      "per_account_lamport_deltas": [
+        {
+          "account": "4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B",
+          "pre": 99997908960,
+          "post": 99997903960,
+          "delta": -5000
+        }
+      ],
+      "accounts_created": [],
+      "accounts_closed": [],
+      "proof_contexts_created": [],
+      "proof_contexts_consumed": [],
+      "proof_contexts_closed": [],
+      "invokes_zk": false,
+      "logs": [
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+        "Program log: ConfidentialTransferInstruction::ApplyPendingBalance",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 8021 of 200000 compute units",
+        "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+      ],
+      "serialized_bytes": 249,
+      "logical_step": 10,
+      "logical_stage": "apply",
+      "logical_description": "apply recipient pending balance",
+      "transaction_index_within_step": 0
+    }
+  ],
+  "signature_count_cross_check": {
+    "fee_payer": 7,
+    "recipient": 4,
+    "sender_ata": 4,
+    "recipient_ata": 3,
+    "mint": 6,
+    "token_2022": 8,
+    "zk_program": 2
+  },
+  "observed_raw": {
+    "sender_display": "SPL Token Account\n  Address: 66PpqrpwFQFhEVtrY242LENC1WBWiT4rJEsXX6S2KHhf\n  Program: TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb\n  Balance: 400\n  Decimals: 6\n  Mint: 28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m\n  Owner: 69CvXaj2HDHYJ6KNfUBWGSmqBadh4BkqNKgZTe6ZGqrS\n  State: Initialized\n  Delegation: (not set)\n  Close authority: (not set)\nExtensions:\n  Immutable owner\n  Confidential transfer:\n    Approved: true\n    Encryption key: hGjsmkXUlxhY5ZwCqqIWBm1HvoFn1sTXF8JXLBccKks=\n    Pending Balance Low: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\n    Pending Balance High: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\n    Available Balance: jL9+Pg6ECwg3cWzcZgud/ki7OEJPqEjSV3J4j5c5i07ucWIPbLE/wy9xTF5t4Bxz/xV2oNXzGy4DkW3jFIV5HQ==\n    Decryptable Available Balance: EvcW3BQUTNCYQSNriwJh3CfBRq7pct2ZbTE4y7YB57ruobnY\n    Confidential Credits: Enabled\n    Non-Confidential Credits: Enabled\n    Pending Balance Credit Counter: 0\n    Maximum Pending Balance Credit Counter: 65536\n    Expected Pending Balance Credit Counter: 1\n    Actual Pending Balance Credit Counter: 1",
+    "recipient_display": "SPL Token Account\n  Address: 3T6ytRfBL8HAhp61J4t5DxEsafUNhZjaeT9pCn2cUEL2\n  Program: TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb\n  Balance: 0\n  Decimals: 6\n  Mint: 28Lj44qDs4vASVDhSn6bcnKhM7ASaVUdJjpHwgxSTn7m\n  Owner: 4mKBB9UURWRZge3o2bxXHsRZNAnuBiXLHN7vsGgTjt9B\n  State: Initialized\n  Delegation: (not set)\n  Close authority: (not set)\nExtensions:\n  Immutable owner\n  Confidential transfer:\n    Approved: true\n    Encryption key: 3CUdy6qxAN5xhX4Wu9k/pHHgOs71Be8HFQrB0wnB2S0=\n    Pending Balance Low: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\n    Pending Balance High: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\n    Available Balance: iAG9U2xHTkNL/CowyfUZaVtT6uQnM9Lcbn4aHq03fhLExxHrHxayLY2tbnW9mW8phlhVGIfgC0r6xaECyj4yZg==\n    Decryptable Available Balance: uO1QbRrbEEdQ2Erlzi+TWO+xb/HnCdE7MUoc6By8hN5jDSaN\n    Confidential Credits: Enabled\n    Non-Confidential Credits: Enabled\n    Pending Balance Credit Counter: 0\n    Maximum Pending Balance Credit Counter: 65536\n    Expected Pending Balance Credit Counter: 1\n    Actual Pending Balance Credit Counter: 1",
+    "supply": "1000",
+    "sender_balance": "400",
+    "recipient_balance": "0",
+    "zk_probe": "err  : {\"InstructionError\": [0, \"InvalidInstructionData\"]}\n  logs : [\"Program ZkE1Gama1Proof11111111111111111111111111111 invoke [1]\", \"Program ZkE1Gama1Proof11111111111111111111111111111 failed: invalid instruction data\"]\n  VERDICT: REGISTERED and invocable"
+  },
+  "totals": {
+    "transactions": 19,
+    "printed_by_cli": 10,
+    "zk_invoking": 8,
+    "total_fee_lamports": 115000,
+    "max_tx_bytes": 1205
+  }
+}

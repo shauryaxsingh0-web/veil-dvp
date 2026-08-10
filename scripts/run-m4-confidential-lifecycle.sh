@@ -111,18 +111,31 @@ grep -q "REGISTERED and invocable" "$LOGDIR/zk-probe.txt" || die "ZK ElGamal not
 
 # ------------------------------------------------------------------- helpers --
 STEP_IDX=0
+# Record the slot window around each logical CLI command.
+#
+# The CLI prints only the LAST signature it sent. A single logical command may
+# submit several transactions (proof verification, then the transfer itself), so
+# stdout is not a sound source. The slot window lets the collector enumerate
+# every block in range and recover all of them.
 run() { # run <stage> <description> <cmd...>
   local stage="$1" desc="$2"; shift 2
   STEP_IDX=$((STEP_IDX+1))
   local out="$LOGDIR/step-$(printf %02d $STEP_IDX).log"
+  local slot_before slot_after
+  slot_before="$("$SOLANA" --url "$URL" slot 2>/dev/null || echo 0)"
   echo "→ [$stage] $desc"
   if "$@" > "$out" 2>&1; then
+    sleep 2   # let the last transaction reach `confirmed` before closing the window
+    slot_after="$("$SOLANA" --url "$URL" slot 2>/dev/null || echo 0)"
     local sig; sig="$(grep -oE 'Signature: [1-9A-HJ-NP-Za-km-z]{60,}' "$out" | tail -1 | awk '{print $2}')"
-    printf '%s\t%s\t%s\t%s\t%s\n' "$STEP_IDX" "$stage" "$desc" "${sig:-none}" "ok" >> "$LOGDIR/steps.tsv"
-    [ -n "${sig:-}" ] && echo "   sig ${sig:0:24}…"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+      "$STEP_IDX" "$stage" "$desc" "${sig:-none}" "ok" "$slot_before" "$slot_after" >> "$LOGDIR/steps.tsv"
+    echo "   slots ${slot_before}..${slot_after}  printed-sig ${sig:0:20}…"
     return 0
   else
-    printf '%s\t%s\t%s\t%s\t%s\n' "$STEP_IDX" "$stage" "$desc" "none" "FAILED" >> "$LOGDIR/steps.tsv"
+    slot_after="$("$SOLANA" --url "$URL" slot 2>/dev/null || echo 0)"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+      "$STEP_IDX" "$stage" "$desc" "none" "FAILED" "$slot_before" "$slot_after" >> "$LOGDIR/steps.tsv"
     echo "   FAILED — see $out"; tail -15 "$out"; return 1
   fi
 }
@@ -179,14 +192,18 @@ T balance --address "$SENDER_ATA" > "$LOGDIR/sender-balance.txt" 2>&1
 T balance --address "$RECIP_ATA"  > "$LOGDIR/recipient-balance.txt" 2>&1
 
 python3 scripts/m4_collect.py "$URL" "$LOGDIR" "$ART" \
-  "$MINT" "$SENDER_ATA" "$RECIP_ATA" "$VAL_VER" "$SPL_VER" || die "measurement collection"
+  "$MINT" "$SENDER_ATA" "$RECIP_ATA" "$VAL_VER" "$SPL_VER" "$SENDER" "$RECIPIENT" || die "measurement collection"
 
 echo
 echo "════════ artifact: $ART ════════"
 python3 -c "
 import json;d=json.load(open('$ART'))
-print('transactions:',len(d['transactions']),' all_ok:',all(t['ok'] for t in d['transactions']))
+print('captured', d['totals']['transactions'], 'transactions; CLI printed', d['totals']['printed_by_cli'])
+cur=None
 for t in d['transactions']:
-    print(f\"  {t['step']:>2} {t['stage']:<9} {t['bytes'] or '-':>5}B cu={t['compute_units'] or '-':>7} fee={t['fee'] or '-':>6} {t['description'][:44]}\")
+    if t['logical_step']!=cur:
+        cur=t['logical_step']; print(f\"  step {cur} [{t['logical_stage']}] {t['logical_description'][:50]}\")
+    zk='ZK' if t['invokes_zk'] else '  '
+    print(f\"      {zk} {str(t['serialized_bytes']):>5}B cu={str(t['compute_units']):>7} fee={t['fee']} progs={[p[:4] for p in t['top_level_programs']]}\")
 "
 echo "DONE"
