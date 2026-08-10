@@ -35,3 +35,6 @@ dist
 # ---- Local artefacts ----
 *.log
 /tmp/
+
+# ---- Local validator ledgers (ephemeral) ----
+.localnet/

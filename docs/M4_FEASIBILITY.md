@@ -1,6 +1,7 @@
 # M4 Phase A — Confidential Transfer Capability Probe
 
-**Date:** 2026-08-10 · **Verdict: CONDITIONAL GO on capability, Phase A INCOMPLETE.**
+**Date:** 2026-08-10 (rev 2, after independent audit of `7dcfaa4`)
+**Verdict: CONDITIONAL GO on capability. Phase A INCOMPLETE — lifecycle not executed.**
 **Phase B and C not started.** See §7.
 
 ---
@@ -78,12 +79,93 @@ environment and devnet agree.
 | devnet slot at probe | 482,683,082 – 482,684,167 | `solana slot` |
 | ZK ElGamal Proof program | `ZkE1Gama1Proof11111111111111111111111111111`, NativeLoader builtin, **invocable** | invocation probe |
 | Token-2022 | `TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb`, BPFLoaderUpgradeable | `solana account` |
-| spl-token CLI | **5.6.1** — has the full confidential command set | `spl-token --version` |
+| spl-token CLI (**default PATH**) | **5.5.0** | see §4a |
+| spl-token CLI (pinned for Phase A) | **5.6.1** | see §4a |
 | Build toolchain | Solana 3.1.10 / platform-tools 1.52 / rustc 1.89.0 | unchanged from M0 |
-| Local validator CLI | Agave 4.1.2 | installed |
+| solana-test-validator (**default PATH**) | **3.1.10** | see §4a |
+| solana-test-validator (pinned for Phase A) | **4.1.2** | see §4a |
 | Anchor | 1.1.2 | unchanged |
 | LiteSVM | 0.10.0 + `precompiles` feature | `tests/Cargo.toml` |
 | ZK builtin locally | registered and invocable | `tests/confidential/zk_probe.rs` |
+
+## 4a. Tool versions — corrected
+
+An independent audit found the versions recorded in rev 1 did not match what a
+fresh shell resolves. **The audit was right.** Rev 1 quoted versions produced by
+commands where I had prepended a non-default release directory to `PATH` without
+saying so.
+
+`~/.local/share/solana/install/active_release` → `releases/3.1.10/solana-release`,
+so **a fresh login shell resolves 3.1.10**:
+
+| Binary | Default-PATH resolution | Version | Also installed |
+|---|---|---|---|
+| `solana` | `~/.local/share/solana/install/active_release/bin/solana` | 3.1.10 | 4.1.2 |
+| `solana-test-validator` | `.../active_release/bin/solana-test-validator` | 3.1.10 | 4.1.2 |
+| `spl-token` | `.../active_release/bin/spl-token` | **5.5.0** | **5.6.1** |
+
+Absolute paths: `~/.local/share/solana/install/releases/{3.1.10,4.1.2}/solana-release/bin/`.
+Both installed by the Anza release installer; 3.1.10 was pulled in automatically
+by Anchor 1.1.2's toolchain management (see MASTER_SPEC §10), which is why it
+became `active_release`.
+
+**Pinned for Phase A: the 4.1.2 release directory** — `solana-test-validator
+4.1.2` and `spl-token-cli 5.6.1`. Reasons: devnet runs Agave 4.2.0-rc.0, so 4.1.2
+is far closer than 3.1.10; and 5.6.1 is the newer confidential-transfer client.
+The **build** toolchain stays 3.1.10 (Anchor owns it) — build and runtime are
+separate concerns, as MASTER_SPEC §10 already records.
+
+Every Phase A command must therefore be prefixed:
+
+```bash
+export PATH="$HOME/.local/share/solana/install/releases/4.1.2/solana-release/bin:$PATH"
+```
+
+Scripts in `scripts/` take an RPC URL argument and do not depend on PATH ordering.
+
+## 4b. Probe discrepancy — root cause and fix
+
+The audit reported `scripts/zk-capability-probe.py` returning `AccountNotFound`
+with no invocation logs against a **funded** local-validator account, while
+confidential mint creation succeeded on that same validator. Reproduced exactly.
+
+**Cause: a commitment race, not a serialization or program problem.**
+`simulateTransaction` defaults to `finalized`. Probing immediately after an
+airdrop means the fee payer is not yet finalized, so the *fee payer* is missing —
+and the simulation reports `AccountNotFound`, which is indistinguishable from
+"the program does not exist". On devnet the fee payer was harvested from an old
+finalized block, so the bug never appeared there.
+
+Proven by differential test: with the same script and payer, invoking the
+**System program** (certainly present) also returned `AccountNotFound`; once the
+payer finalized, both System and ZK ElGamal returned
+`InvalidInstructionData` with `invoke [1]` logs.
+
+**Fix** (in `scripts/zk-capability-probe.py`): pin `commitment: processed` on the
+simulation, and pre-check the fee payer with `getAccountInfo` so a missing payer
+reports itself instead of masquerading as a missing program. **Regression check:**
+fresh keypair → airdrop → probe immediately, which previously failed, now returns
+`REGISTERED and invocable` and exit code 0. The script exits 1 for "not
+registered" and 2 for "payer not visible", so the three outcomes are distinct.
+
+## 4c. Evidence tiers — kept separate
+
+Rev 1 implied LiteSVM proved stock-validator behaviour. It did not; they were
+never separately exercised. They have now been, and are reported separately:
+
+| Environment | ZK ElGamal registered? | How established |
+|---|---|---|
+| **devnet** (Agave 4.2.0-rc.0) | **Yes** | `simulateTransaction` invocation, `invoke [1]` + `InvalidInstructionData` |
+| **stock `solana-test-validator` 4.1.2** | **Yes** | program account present + executable; invocation probe |
+| **stock `solana-test-validator` 3.1.10** | **Yes** | program account present + executable |
+| **LiteSVM 0.10** | **Yes** | invocation probe, `tests/confidential/zk_probe.rs` |
+
+An earlier run reported the builtin ABSENT on both validators. That was wrong:
+the validators never started, because `--rpc-port` does not move the **gossip**
+port and port 8000 was already in use on this machine. Fixed by passing
+`--gossip-port`, `--faucet-port` and `--dynamic-port-range`. Worth recording
+because "validator failed to start" and "feature not present" produce the same
+CLI output.
 
 ## 5. What is NOT yet proven — the reason Phase A is incomplete
 
@@ -95,20 +177,17 @@ The full lifecycle demanded by Phase A step 4 has **not** been executed:
 - close proof/context accounts and recover rent
 - record signatures, compute, sizes, rent
 
-**Blocker:** the devnet faucet is IP rate-limited. Ten airdrop attempts across
-several minutes, at 1 and 2 SOL, all returned:
+**Original blocker (devnet faucet) is no longer the constraint.** The audit
+correctly established that a local validator with ephemeral faucet SOL is
+sufficient, and that has now been confirmed here: a stock 4.1.2 validator starts,
+funds ephemeral keys, and carries an invocable ZK ElGamal builtin.
 
-```
-Error: airdrop request failed. This can happen when the rate limit is reached.
-```
+**Current status: the lifecycle simply has not been run yet.** Nothing blocks it
+technically. It was not completed in this pass, so no measurements exist.
 
-The deploy wallet `8iGUm4mw1fgxCPvMaojum4TVivk3u43YNEFv4pQw3Zui` holds 0 SOL.
-Every remaining step needs an on-chain fee payer.
-
-Workarounds deliberately **not** taken: the web faucet requires solving a
-challenge in a browser; forking mainnet gains nothing because mainnet carries the
-same historical feature accounts; and substituting a mocked proof program is
-explicitly forbidden and would invalidate the whole exercise.
+Devnet remains unfunded (`8iGUm4mw1fgxCPvMaojum4TVivk3u43YNEFv4pQw3Zui`, 0 SOL,
+faucet IP rate-limited), which only means devnet *signatures* are unavailable —
+the lifecycle itself does not need them.
 
 ## 6. Compute / size / rent measurements
 
@@ -120,6 +199,11 @@ exists to prevent.
 ## 7. Verdict
 
 **CONDITIONAL GO on capability. Phase A INCOMPLETE. Not proceeding to Phase B or C.**
+
+Unchanged by this revision. The two audit discrepancies are resolved — versions
+corrected and pinned, probe root-caused and fixed — but neither of them was the
+thing gating Phase B. That gate is the lifecycle measurement, and it is still
+missing.
 
 - The runtime primitive M4 depends on is **available and executing on devnet**.
   The single largest risk (R2, open since M0) is resolved in the favourable
