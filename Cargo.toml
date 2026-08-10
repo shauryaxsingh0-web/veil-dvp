@@ -1,0 +1,54 @@
+[workspace]
+members = ["programs/*", "tests"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.89.0"
+version = "0.1.0"
+license = "MIT"
+repository = "https://github.com/REPLACE_ME/veil-dvp"
+
+# ---------------------------------------------------------------------------
+# Pinned dependency versions. See docs/MASTER_SPEC.md §10 for the reasoning.
+# Exact pins ("=x.y.z") on the Anchor crates because anchor-lang and the
+# anchor-cli that generates the IDL must be the same version or IDL generation
+# silently drifts from the deployed bytecode.
+# ---------------------------------------------------------------------------
+[workspace.dependencies]
+anchor-lang = "=1.1.2"
+anchor-spl = "=1.1.2"
+
+# SHA-256 for `terms_hash`. Anchor 1.x trimmed its `solana_program` shim and no
+# longer re-exports a `hash` module, so the hasher is taken from the upstream
+# crate directly rather than through Anchor.
+solana-sha256-hasher = "3.1.0"
+
+# Token-2022 transfer-hook plumbing (used from Milestone 2 onward).
+spl-transfer-hook-interface = "=2.1.0"
+spl-tlv-account-resolution = "=0.11.1"
+spl-discriminator = "=0.4.1"
+spl-pod = "=0.6.0"
+
+# Test-only.
+#
+# These are caret ranges, not exact pins, on purpose: the solana-* crates are a
+# tightly co-versioned family and litesvm depends on them with its own ranges,
+# so exact pins here produce unsatisfiable resolutions (litesvm 0.10 wants
+# solana-keypair ^3.1, an `=3.0.1` pin deadlocks it). Reproducibility comes from
+# the committed Cargo.lock instead, which is the correct tool for the job.
+litesvm = "0.10.0"
+solana-message = "3.0.1"
+solana-transaction = "3.0.2"
+solana-signer = "3.0.0"
+solana-keypair = "3.0.1"
+
+[profile.release]
+overflow-checks = true          # INV-10: arithmetic must never wrap in a shipped build
+lto = "fat"
+codegen-units = 1
+
+[profile.release.build-override]
+opt-level = 3
+incremental = false
+codegen-units = 1

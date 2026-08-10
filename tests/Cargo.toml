@@ -1,0 +1,40 @@
+[package]
+name = "veil-tests"
+description = "Veil DvP test suite: unit, integration, adversarial and confidential"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "veil_tests"
+path = "src/lib.rs"
+
+[dependencies]
+anchor-lang = { workspace = true }
+litesvm = { workspace = true }
+solana-keypair = { workspace = true }
+solana-signer = { workspace = true }
+solana-message = { workspace = true }
+solana-transaction = { workspace = true }
+
+# `no-entrypoint` strips the BPF entrypoint symbol so the program crates can be
+# linked into a host binary as plain libraries. Without it, linking two programs
+# into one test binary produces duplicate `entrypoint` symbols.
+veil-settlement = { path = "../programs/veil-settlement", features = ["no-entrypoint"] }
+eligibility-hook = { path = "../programs/eligibility-hook", features = ["no-entrypoint"] }
+
+# ---------------------------------------------------------------------------
+# Explicit test targets.
+#
+# Cargo's default convention would put every integration test directly in
+# `tests/*.rs`. Explicit `[[test]]` paths let us keep the four categories the
+# specification asks for — unit / integration / adversarial / confidential — as
+# real directories, which matters because the adversarial suite is the part a
+# reviewer will actually want to read.
+# ---------------------------------------------------------------------------
+
+[[test]]
+name = "integration_config"
+path = "integration/config.rs"

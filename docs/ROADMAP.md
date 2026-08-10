@@ -1,0 +1,161 @@
+# Veil DvP — Roadmap and Risk Register
+
+**Deadline:** 2026-08-31 · **Started:** 2026-08-10 · **Working days available:** ~21
+
+**Prime directive:** protect the working public-DvP vertical slice. A polished,
+fully tested public DvP with an honest "confidential settlement is future work"
+section beats a half-working confidential system that cannot be demonstrated.
+
+---
+
+## Status board
+
+| Milestone | Scope | Status |
+|---|---|---|
+| **M0** Foundation | Env verified, deps pinned, repo scaffolded, specs written, programs build, test runner works, CI | ✅ **Complete** |
+| **M1** Public DvP spine | Mock tokens, quote lifecycle, atomic two-leg settlement, conservation + replay + rollback tests | 🔵 In progress |
+| **M2** Eligibility | Token-2022 bond, registry, transfer hook, approve/revoke/expire, substitution tests | ⬜ |
+| **M3** Quote integrity | Terms hash, nonce, domain separation, offchain signed RFQ, adversarial tests | ⬜ |
+| **M4** Confidential settlement | Confidential accounts, proofs, confidential cash leg, pending balances, invalid-proof tests | ⬜ |
+| **M5** Product | Frontend, seed/demo scripts, receipts, attack lab, error handling | ⬜ |
+| **M6** Hardening and release | Full suite, fuzz/property tests, dependency + secret review, compute/size measurements, devnet deploy, docs, demo video | ⬜ |
+
+---
+
+## M0 — Foundation ✅
+
+Completed 2026-08-10. Evidence:
+
+- Toolchain installed and version-verified: Rust 1.97.1 host / **1.89.0 build**,
+  Solana **3.1.10** build + 4.1.2 available for the validator, Anchor 1.1.2,
+  Node 26.4.0, npm 11.17.0.
+- Both programs compile: `veil_settlement.so` (161 KB), `eligibility_hook.so` (200 KB).
+- IDLs generate for both.
+- **16 tests pass**: 13 unit + 3 LiteSVM integration against real bytecode.
+- Specs written: `MASTER_SPEC.md`, `ARCHITECTURE.md`, `SECURITY_INVARIANTS.md`,
+  this file, `CLAUDE.md`.
+
+Two findings worth carrying forward:
+
+1. Anchor 1.1.2 **took over the Solana toolchain**, downgrading the active
+   release 4.1.2 → 3.1.10. Documented rather than fought.
+2. Anchor 1.x **removed `anchor_lang::solana_program::hash`**. Any tutorial
+   older than ~April 2026 will not compile against this stack.
+
+---
+
+## M1 — Public DvP spine 🔵
+
+The vertical slice that must survive everything else.
+
+- [ ] `scripts/create-mock-assets.ts` — mint VBILL (0 dp) and VUSD (6 dp) as Token-2022
+- [ ] `create_quote` — Quote PDA, terms hash, bond → `bond_vault`
+- [ ] `accept_quote` — bind buyer, cash → `cash_vault`
+- [ ] `cancel_quote`, `expire_quote` — refund both vaults
+- [ ] `settle_public` — **both `transfer_checked` CPIs in one instruction**
+- [ ] `close_quote` — reclaim rent from terminal quotes
+- [ ] `SettlementExecuted` event
+- [ ] Tests: happy path, exact final balances, conservation, replay, rollback,
+      expiry, wrong signer, wrong mint, wrong destination
+
+**Exit criterion:** a LiteSVM test settles 100 VBILL against 95,000 VUSD, both
+balances reconcile exactly, and a forced second-leg failure leaves every account
+byte-identical.
+
+---
+
+## M2 — Eligibility ⬜
+
+- [ ] `ExtraAccountMetaList` initialization
+- [ ] `execute` transfer-hook entrypoint (the part deliberately not stubbed in M0)
+- [ ] Attach the hook to the VBILL mint at creation
+- [ ] Expiry and revocation paths
+- [ ] Tests: revoked buyer, expired buyer, unregistered buyer, revoked seller,
+      missing eligibility account, substituted registry, wrong hook program
+
+---
+
+## M3 — Quote integrity ⬜
+
+- [ ] Offchain RFQ: seller signs `terms_hash` with Ed25519
+- [ ] Onchain verification via the **Ed25519 native program** + instruction-sysvar
+      introspection (no homemade crypto)
+- [ ] Tests: signature for different terms, replayed signature, wrong cluster
+      domain, wrong program id, expired quote, duplicate nonce
+
+---
+
+## M4 — Confidential settlement ⬜
+
+Highest-uncertainty milestone. Timeboxed — see R2/R3.
+
+- [ ] Confirm ZK ElGamal availability on the chosen test cluster **first**
+- [ ] Confidential-transfer-enabled VUSD mint, configured token accounts
+- [ ] Client-side proof generation (`@solana/zk-sdk`)
+- [ ] Proof-context account lifecycle: create → verify → use → close
+- [ ] `settle_confidential_cash`
+- [ ] `apply_pending_balance` flow
+- [ ] Measure transaction size and compute; record in `docs/LIMITATIONS.md`
+- [ ] Tests: invalid proof, proof for a different recipient, stale context account
+
+**Scope-reduction ladder** if blocked, in order:
+1. Confidential cash leg atomic with public bond leg. ← target
+2. Confidential cash leg, bond leg atomic where size permits; document the constraint.
+3. Confidential transfer demonstrated standalone, DvP stays public; document honestly.
+
+Never: fake it, or sacrifice M1.
+
+---
+
+## M5 — Product ⬜
+
+Screens: overview · role selector · registry · create quote · review/accept ·
+settlement preview · execute · receipt · quote history · **attack lab** ·
+architecture and security explainer.
+
+The attack lab is the differentiator. Anyone can demo a happy path; a live panel
+of deliberately rejected attacks with the actual program error codes is what
+makes a reviewer believe the invariants are real.
+
+---
+
+## M6 — Hardening and release ⬜
+
+- [ ] Property/fuzz tests: conservation, single settlement, account substitution
+- [ ] Compute-unit and transaction-size measurements table
+- [ ] Dependency audit (`cargo audit`, `npm audit`) and secret scan
+- [ ] Devnet deployment + `docs/DEPLOYMENT.md` with program IDs and upgrade authority
+- [ ] `docs/LIMITATIONS.md`
+- [ ] Two-minute demo video outline
+- [ ] Hacker House application description
+
+---
+
+## Risk register
+
+Severity × likelihood. Reviewed at every milestone boundary.
+
+| ID | Risk | Sev | Lik | Mitigation | Status |
+|---|---|---|---|---|---|
+| **R1** | Project path contains spaces (`PROJECTS /Veil DvP`), which breaks some Solana tooling | High | Med | **Tested at M0: `anchor build` and `cargo test` both work.** Watch for it in shell scripts — quote every path. | ✅ Retired |
+| **R2** | ZK ElGamal proof program unavailable on the chosen test cluster | High | Med | Verified re-enabled on devnet 2026-04/05 from the primary issue. Stock `solana-test-validator` may still not enable it — confirm empirically **before** writing M4 code. | 🟡 Open |
+| **R3** | Two confidential legs exceed transaction size / compute limits | Med | **High** | Expected. Fallback is already specified: public bond + confidential cash, constraint measured and documented. | 🟡 Open |
+| **R4** | Anchor 1.x is young; sparse documentation and examples, most tutorials target 0.30/0.31 | Med | High | Read the generated template and crate sources rather than blogs. Already burned us once (`solana_program::hash`). | 🟡 Open |
+| **R5** | Transfer hook interacts badly with confidential transfers on the same trade | Med | Med | Deliberate design split: hook on the bond, confidentiality on the cash. They never apply to the same mint. | 🟢 Mitigated by design |
+| **R6** | Scope creep sinks the deadline | High | Med | Milestone gates. M1 is protected. Confidentiality has a three-rung scope-reduction ladder. | 🟡 Open |
+| **R7** | Devnet instability or airdrop rate limits during the demo | Med | Med | Demo must run on localnet too. Seed script idempotent and re-runnable. Record a video as backup. | 🟡 Open |
+| **R8** | Secret leakage — keypairs or ElGamal keys committed or shown in the browser | **High** | Low | `.keys/` gitignored and verified at M0. Secret scan in CI. ElGamal keys never leave a server-side/local context. | 🟡 Open |
+| **R9** | `init_if_needed` re-initialisation attack in the hook | High | Low | Used in exactly one instruction, admin-gated, and the handler treats an existing record as an update rather than a fresh init. Covered by an adversarial test in M2. | 🟡 Open |
+| **R10** | Disk exhaustion — 33 GB free at start, Rust/Solana toolchains and target dirs are large | Low | Med | Monitor. `cargo clean` between milestones if needed. | 🟡 Open |
+
+---
+
+## Working agreement
+
+1. Inspect → plan → one vertical slice → build → test → inspect failures → fix →
+   document → next.
+2. Nothing is claimed to work until a build or test has been **executed and observed**.
+3. Mocks are labelled. Unimplemented is labelled `NOT IMPLEMENTED`, never stubbed
+   to return success.
+4. Every milestone ends with a teaching note and a five-question comprehension check.
+5. Local commits at stable milestones. **No pushing without explicit permission.**

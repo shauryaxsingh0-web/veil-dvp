@@ -1,0 +1,34 @@
+# ---- Secrets: never commit anything here ----
+.keys/
+*.pem
+.env
+.env.*
+!.env.example
+**/id.json
+**/*-wallet.json
+elgamal-*.json
+
+# ---- Rust / Anchor ----
+.anchor
+target
+**/*.rs.bk
+test-ledger
+.surfpool
+
+# ---- Node ----
+node_modules
+.next
+out
+dist
+*.tsbuildinfo
+.vercel
+
+# ---- OS / editor ----
+.DS_Store
+.idea
+.vscode/*
+!.vscode/settings.json
+
+# ---- Local artefacts ----
+*.log
+/tmp/

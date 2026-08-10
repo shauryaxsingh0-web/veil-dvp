@@ -1,0 +1,175 @@
+# CLAUDE.md — Veil DvP
+
+Context for any future session. Read this first, then `docs/MASTER_SPEC.md`.
+
+---
+
+## What this is
+
+**Veil DvP** — a privacy-aware, compliance-controlled delivery-versus-payment
+system for tokenized financial assets on Solana.
+
+> A buyer receives a tokenized bond **if and only if** the seller receives
+> payment. Both legs settle atomically, only eligible participants can transact,
+> quotes cannot be altered or replayed, and at least the cash amount is
+> confidential.
+
+**Educational devnet prototype for a Solana Hacker House London application.
+Deadline 2026-08-31. Unaudited. Mock assets only. Never mainnet.**
+
+**Current milestone: M1 — public DvP spine.** M0 complete (see `docs/ROADMAP.md`).
+
+---
+
+## Environment — the two-Solana gotcha
+
+Anchor 1.1.2 manages its own Solana toolchain. Installing it **downgraded the
+active release from 4.1.2 to 3.1.10**. Both are installed:
+
+| Purpose | Version | Why |
+|---|---|---|
+| `anchor build` | Solana **3.1.10**, platform-tools v1.52, rustc **1.89.0** | What Anchor 1.1.2 pins and validates against |
+| Local validator | Solana **4.1.2** | Newer runtime; better odds the ZK ElGamal program is enabled |
+
+```bash
+agave-install init 3.1.10   # before anchor build
+agave-install init 4.1.2    # before running a validator
+```
+
+`rust-toolchain.toml` pins the build to rustc 1.89.0 regardless of host stable
+(1.97.1).
+
+### PATH
+
+Added to `~/.zshrc`. In a non-login shell, prepend manually:
+
+```bash
+export PATH="$HOME/.avm/bin:$HOME/.cargo/bin:$HOME/.local/share/solana/install/active_release/bin:$PATH"
+```
+
+---
+
+## Commands
+
+```bash
+anchor build                      # compile both programs + generate IDLs
+```
+
+```bash
+cargo test --workspace            # full Rust suite (unit + LiteSVM integration)
+```
+
+```bash
+cargo test --workspace -- --nocapture   # with program logs
+```
+
+```bash
+cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings
+```
+
+```bash
+anchor keys list                  # program IDs from target/deploy keypairs
+```
+
+**Program IDs** (same on localnet and devnet):
+
+- `veil_settlement` — `Bc5EE7Ctgi6xL3y4xTUwaDCBWsBTHKCJmaJx3c2jj6Jd`
+- `eligibility_hook` — `Bn2RkCrgNpEQMavpvk8CwXw7NRX4wEgccUtQDJxAYHFV`
+
+Deploy wallet: `.keys/deployer.json` (gitignored, project-local, devnet only).
+
+---
+
+## Architecture in 30 seconds
+
+Two Anchor programs.
+
+**`veil-settlement`** owns the quote lifecycle and settlement.
+`Config["config"]` · `Quote["quote", seller, quote_id]` ·
+vaults `["vault", quote, mint]`.
+`settle_public` emits **both** `transfer_checked` CPIs from **one instruction**,
+so Solana's transaction atomicity gives us DvP for free.
+
+**`eligibility-hook`** is a Token-2022 transfer hook.
+`Registry["registry", mint]` · `Participant["participant", registry, owner]` ·
+`ExtraAccountMetaList["extra-account-metas", mint]`.
+Token-2022 calls it on every transfer of the bond mint. It can **veto**; it can
+never move tokens.
+
+Split by design: **hook on the bond** (who may hold the security),
+**confidentiality on the cash** (what price was paid). They never apply to the
+same mint, which keeps the two hard features from interacting.
+
+Escrow vaults, not delegates — see `docs/ARCHITECTURE.md` §5.
+
+---
+
+## Coding rules
+
+1. **No floating point** near an amount. `u64` base units, `checked_*` only, via
+   `programs/veil-settlement/src/math.rs`.
+2. **No `unwrap`/`expect`/`panic!`** on untrusted input in program code. Return a
+   typed error from `error.rs`.
+3. **Derive, never trust.** Re-derive every PDA in-program and compare. Store the
+   canonical bump at init and reuse it (`bump = account.bump`); never accept a
+   caller-supplied bump.
+4. **Tag the invariant.** Every enforcement site carries `// INV-xx`. Greppable:
+   `rg "INV-0" programs/`.
+5. **Never claim it works without running it.** Build or test, observe the pass,
+   then say so.
+6. **No mock masquerading as a feature.** Unimplemented → `NOT IMPLEMENTED` and a
+   typed error, never a stub returning `Ok`.
+7. **No secrets.** Nothing under `.keys/`, no `.env` values, no ElGamal secrets in
+   the browser or in logs.
+8. **Quote every path in shell scripts** — the project path contains spaces.
+
+---
+
+## Version traps discovered the hard way
+
+| Trap | Reality |
+|---|---|
+| `anchor_lang::solana_program::hash` | **Removed in Anchor 1.x.** Use `solana_sha256_hasher::hashv`. |
+| Anchor tests are TypeScript/Mocha | **No.** Anchor 1.x scaffolds Rust + LiteSVM. `[scripts] test = "cargo test"`. |
+| `@coral-xyz/anchor` is the TS client | **Renamed** to `@anchor-lang/core` at 1.0. |
+| `anchor-spl` uses `spl-token-2022` ^11 | **No** — `spl-token-2022-interface` ^2. The heavyweight crate is client/test only. |
+| Exact-pinning `solana-*` dev deps | Breaks resolution (litesvm 0.10 needs `solana-keypair` ^3.1). Use caret ranges + committed `Cargo.lock`. |
+| "ZK ElGamal proof program is disabled" | **Stale.** Disabled 2025-06, audited, **re-enabled devnet 2026-04/05, mainnet 2026-06**. Verify against `solana-program/token-2022#657`, not blogs. |
+
+Most Solana tutorials predating ~April 2026 will not compile against this stack.
+Read generated templates and crate sources instead.
+
+---
+
+## Security invariants
+
+Fifteen, `INV-01`…`INV-15`, in `docs/SECURITY_INVARIANTS.md`. **An invariant
+without a passing test is not implemented** — do not mark one `✅ Enforced`
+until a test has been executed and observed to pass.
+
+The four that shape most design decisions:
+
+- **INV-01 Atomicity** — both legs in one instruction.
+- **INV-03 Exact terms** — `terms_hash` binds parties, mints, amounts, expiry,
+  nonce, program ID and cluster domain.
+- **INV-06 Single execution** — status machine + `(seller, quote_id)` PDA seeding.
+- **INV-14 No hidden custody** — escrow vaults, never open-ended delegates.
+
+---
+
+## Working agreement
+
+Inspect → plan → one vertical slice → build → test → inspect failures → fix →
+document → next milestone.
+
+- Local commits at stable milestones. **Never push without explicit permission.**
+- Never deploy to mainnet, buy anything, or expose secrets.
+- Ask only when a decision materially changes the product, creates external cost,
+  uses credentials, or weakens a security invariant. Otherwise decide, document,
+  continue.
+- End every milestone with a teaching note: what we built, why, how the
+  transaction works, which files matter, which invariant was added, what tests
+  passed, what is incomplete, plus five comprehension questions.
+
+**Protect the M1 public-DvP slice above all else.** A polished public DvP with an
+honest "dual confidentiality is future work" beats a broken confidential system.

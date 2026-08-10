@@ -1,0 +1,78 @@
+use anchor_lang::prelude::*;
+
+/// Every failure mode the settlement program can produce.
+///
+/// Each variant names the security invariant it defends so a failing test can be
+/// traced straight back to `docs/SECURITY_INVARIANTS.md`.
+#[error_code]
+pub enum VeilError {
+    // -- Configuration -----------------------------------------------------
+    #[msg("Protocol is paused")]
+    ProtocolPaused,
+    #[msg("Account schema version is not supported by this program build")]
+    UnsupportedSchemaVersion,
+
+    // -- Authorization (INV-04) -------------------------------------------
+    #[msg("Signer is not the protocol admin")]
+    NotAdmin,
+    #[msg("Signer is not the seller bound to this quote")]
+    NotSeller,
+    #[msg("Signer is not the buyer bound to this quote")]
+    NotBuyer,
+
+    // -- Quote lifecycle (INV-06, INV-07) ---------------------------------
+    #[msg("Quote is not in the required status for this operation")]
+    InvalidQuoteStatus,
+    #[msg("Quote has expired")]
+    QuoteExpired,
+    #[msg("Quote has not yet expired")]
+    QuoteNotExpired,
+    #[msg("Quote expiry is in the past")]
+    ExpiryInPast,
+    #[msg("Quote lifetime is shorter than the minimum allowed")]
+    ExpiryTooSoon,
+    #[msg("Quote lifetime is longer than the maximum allowed")]
+    ExpiryTooDistant,
+    #[msg("Quote is already bound to a different buyer")]
+    BuyerAlreadyBound,
+
+    // -- Terms binding (INV-03) -------------------------------------------
+    #[msg("Recomputed terms hash does not match the hash stored on the quote")]
+    TermsHashMismatch,
+    #[msg("Bond amount must be greater than zero")]
+    ZeroBondAmount,
+    #[msg("Cash amount must be greater than zero for a public settlement")]
+    ZeroCashAmount,
+    #[msg("Seller and buyer must be different accounts")]
+    SelfDealing,
+    #[msg("Bond mint and cash mint must be different")]
+    IdenticalMints,
+
+    // -- Substitution / destination (INV-08, INV-09) ----------------------
+    #[msg("Supplied mint does not match the mint bound to the quote")]
+    MintMismatch,
+    #[msg("Supplied token account does not match the expected derived address")]
+    TokenAccountMismatch,
+    #[msg("Supplied token program is not the expected Token-2022 program")]
+    InvalidTokenProgram,
+    #[msg("Token account owner does not match the expected authority")]
+    TokenAccountOwnerMismatch,
+    #[msg("Vault does not match the address derived from this quote")]
+    VaultMismatch,
+    #[msg("Vault balance does not cover the amount bound to the quote")]
+    VaultUnderfunded,
+
+    // -- Arithmetic (INV-10) ----------------------------------------------
+    #[msg("Checked arithmetic overflowed or underflowed")]
+    MathOverflow,
+
+    // -- Confidential settlement (INV-12) ---------------------------------
+    #[msg("Settlement mode does not permit this instruction")]
+    WrongSettlementMode,
+    #[msg("Proof context account does not bind the expected source or destination")]
+    ProofContextMismatch,
+    #[msg("Proof context account authority is not the expected signer")]
+    ProofContextAuthorityMismatch,
+    #[msg("Confidential settlement is not implemented in this build")]
+    ConfidentialNotImplemented,
+}
