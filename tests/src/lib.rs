@@ -27,8 +27,51 @@ use solana_signer::Signer;
 use solana_transaction::versioned::VersionedTransaction;
 
 pub mod dvp;
+pub mod hook;
 
 pub use spl_associated_token_account_interface::address::get_associated_token_address_with_program_id;
+
+/// Assert a failed transaction failed for the reason we expected.
+///
+/// "The transaction failed" is not evidence. A test that only asserts `is_err()`
+/// passes just as happily when the instruction fails during account
+/// deserialisation, or because a fixture drifted, as when the security control
+/// under test actually fired. Anchor logs the error name, so we check for it.
+pub fn assert_failed_with(err: &FailedTransactionMetadata, expected: &str) {
+    let logs = err.meta.logs.join("\n");
+    assert!(
+        logs.contains(expected),
+        "expected failure containing {expected:?}, got:\n\
+         --- err ---\n{:?}\n\
+         --- logs ---\n{logs}",
+        err.err
+    );
+}
+
+/// Assert a failed transaction returned a specific custom program error code.
+///
+/// Used where the failure comes from a non-Anchor program (Token-2022, the SPL
+/// account-resolution library) which logs no error name.
+pub fn assert_failed_with_code(err: &FailedTransactionMetadata, expected: u32) {
+    // Matched on the Debug rendering rather than by importing the error enum.
+    // `InstructionError` is re-exported through a chain of solana-* crates that
+    // shifts between releases; the Debug form (`Custom(2724315840)`) is stable
+    // and states exactly what the test means.
+    let rendered = format!("{:?}", err.err);
+    let needle = format!("Custom({expected})");
+    assert!(
+        rendered.contains(&needle),
+        "expected {needle}, got {rendered}\nlogs:\n{}",
+        err.meta.logs.join("\n")
+    );
+}
+
+/// `AccountResolutionError::IncorrectAccount` from `spl-tlv-account-resolution`.
+///
+/// This is what Token-2022 returns when the extra accounts supplied with a
+/// transfer do not match what the mint's ExtraAccountMetaList resolves to.
+/// Hardcoded rather than imported so the test states the wire value it expects.
+pub const ACCOUNT_RESOLUTION_INCORRECT_ACCOUNT: u32 = 2_724_315_840;
 
 /// One SOL in lamports.
 pub const SOL: u64 = 1_000_000_000;

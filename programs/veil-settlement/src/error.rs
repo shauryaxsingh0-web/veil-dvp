@@ -66,6 +66,12 @@ pub enum VeilError {
     #[msg("Checked arithmetic overflowed or underflowed")]
     MathOverflow,
 
+    // -- Token CPI / transfer hook (INV-05, INV-16) -----------------------
+    #[msg("Failed to build the Token-2022 transfer instruction")]
+    TokenCpiFailed,
+    #[msg("Mint requires a transfer hook but the hook accounts were not supplied")]
+    TransferHookAccountsMissing,
+
     // -- Confidential settlement (INV-12) ---------------------------------
     #[msg("Settlement mode does not permit this instruction")]
     WrongSettlementMode,

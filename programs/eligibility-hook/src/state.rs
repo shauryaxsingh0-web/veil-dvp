@@ -15,6 +15,16 @@ pub struct Registry {
     pub mint: Pubkey,
     /// The only key permitted to approve or revoke participants (INV-04).
     pub admin: Pubkey,
+    /// The settlement program whose escrow vaults are recognised as legitimate
+    /// intermediaries for this mint (INV-16).
+    ///
+    /// This is **not** a blanket permission for that program to move bonds
+    /// anywhere. It only lets the hook recognise a token account as a vault
+    /// when the account address equals
+    /// `PDA(["vault", token_account.owner, mint], settlement_program)`. The
+    /// counterparty on the other side of the transfer must still be an approved
+    /// participant, so an escrow can never deliver to an unauthorised wallet.
+    pub settlement_program: Pubkey,
     /// When true, every transfer of the mint is refused.
     pub paused: bool,
     pub approved_count: u64,

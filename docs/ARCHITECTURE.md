@@ -187,6 +187,83 @@ rather than a property of our program.
 
 ---
 
+## 7b. The eligibility policy, as built (Milestone 2)
+
+**Policy model.** A per-mint allowlist keyed on the **owner of the token
+account**, with optional expiry and explicit revocation. Both ends of every
+transfer must be authorised. Keying on the owner rather than the signing
+authority matters: a delegate can move someone else's tokens, and eligibility is
+a property of the holder.
+
+**PDAs.** `Registry["registry", mint]` · `Participant["participant", registry, owner]` ·
+`ExtraAccountMetaList["extra-account-metas", mint]` (seeds mandated by
+`spl-transfer-hook-interface`).
+
+**The ELAM recipe.** Token-2022 passes five fixed accounts (source, mint,
+destination, authority, validation). Our recipe adds three more:
+
+| # | Account | Derivation |
+|---|---|---|
+| 5 | `registry` | PDA(hook, `["registry", mint]`) |
+| 6 | `source_participant` | PDA(hook, `["participant", registry, source.owner]`) |
+| 7 | `destination_participant` | PDA(hook, `["participant", registry, destination.owner]`) |
+
+Entries 6 and 7 use `Seed::AccountData` to read the 32-byte owner field at
+offset 32 of a token account, and reference account index 5 — resolution is
+ordered, so later entries may depend on earlier ones.
+
+### How escrow avoids breaking DvP
+
+A hook on the bond mint fires inside settlement CPIs too. The seller→escrow and
+escrow→buyer legs would fail, because the vault's owner (the `Quote` PDA) is not
+a registered participant.
+
+We did **not** solve this by whitelisting the settlement program — that would let
+it send bonds anywhere. Instead the hook recognises a vault *structurally*:
+
+```
+exempt(account) ⟺ account == PDA(["vault", account.owner, mint], settlement_program)
+```
+
+That set is exactly the vaults the settlement program can sign for. The
+exemption is **one-sided** — the counterparty must still be an approved
+participant — so an escrow can never deliver to an unauthorised wallet. Proven
+by `revoking_the_buyer_blocks_settlement_and_rolls_the_whole_thing_back`.
+
+The hook duplicates the settlement program's `"vault"` seed rather than taking a
+build dependency on it, so it stays independently deployable;
+`tests/unit/seed_parity.rs` asserts the two constants cannot drift apart.
+
+### Two layers reject spoofed accounts
+
+Token-2022 v10 resolves the ELAM recipe **itself** and rejects a mismatched
+extra account with `AccountResolutionError::IncorrectAccount` before the hook is
+invoked. Our hook independently re-runs `check_account_infos`. Layer one
+pre-empts layer two for ordinary transfers; layer two is defence in depth against
+a change in Token-2022's behaviour, not a reachable path today.
+
+### Non-bypassability
+
+The hook checks `TransferHookAccount.transferring` on both token accounts.
+Token-2022 sets that flag only for the duration of a real transfer, so invoking
+`execute` directly fails with `ProgramCalledOutsideOfTransfer`. Without it the
+hook would be a free eligibility oracle callable with arbitrary accounts.
+
+### Threat model — what M2 does and does not stop
+
+| Attack | Outcome |
+|---|---|
+| Bypass the UI, call Token-2022 directly | Blocked — the policy lives on the asset |
+| Unapproved sender or recipient | Blocked, exact error, balances unchanged |
+| Revoked or expired participant | Blocked |
+| Substituted participant record or foreign registry | Blocked by Token-2022's ELAM resolution |
+| Omitted compliance accounts | Blocked |
+| Call the hook directly to probe eligibility | Blocked |
+| Use an escrow vault to launder bonds to an unapproved wallet | Blocked — one-sided exemption |
+| Hook veto mid-settlement leaving the cash leg committed | Impossible — transaction atomicity |
+| A **compromised registry admin** | **Not defended.** The admin can approve anyone. This is a demo registry, not a governance system. |
+| A malicious `settlement_program` value at registry init | Not defended, but the field is immutable after init |
+
 ## 8. Confidential cash leg (Milestone 4)
 
 A confidential transfer replaces "the amount is a number in the account" with

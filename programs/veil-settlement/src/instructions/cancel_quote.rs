@@ -1,7 +1,5 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token_interface::{
-    self, CloseAccount, Mint, TokenAccount, TokenInterface, TransferChecked,
-};
+use anchor_spl::token_interface::{self, CloseAccount, Mint, TokenAccount, TokenInterface};
 
 use crate::{
     constants::*,
@@ -55,7 +53,7 @@ pub struct CancelQuote<'info> {
     pub token_program: Interface<'info, TokenInterface>,
 }
 
-pub fn handle_cancel_quote(ctx: Context<CancelQuote>) -> Result<()> {
+pub fn handle_cancel_quote<'info>(ctx: Context<'info, CancelQuote<'info>>) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
 
     let quote = &ctx.accounts.quote;
@@ -72,19 +70,16 @@ pub fn handle_cancel_quote(ctx: Context<CancelQuote>) -> Result<()> {
     let signer_seeds: &[&[&[u8]]] = &[&[QUOTE_SEED, seller.as_ref(), quote_id.as_ref(), &[bump]]];
 
     if refund > 0 {
-        token_interface::transfer_checked(
-            CpiContext::new_with_signer(
-                ctx.accounts.token_program.key(),
-                TransferChecked {
-                    from: ctx.accounts.bond_vault.to_account_info(),
-                    mint: ctx.accounts.bond_mint.to_account_info(),
-                    to: ctx.accounts.seller_bond_account.to_account_info(),
-                    authority: ctx.accounts.quote.to_account_info(),
-                },
-                signer_seeds,
-            ),
+        crate::token_cpi::transfer_checked_with_hook(
+            &ctx.accounts.token_program.to_account_info(),
+            &ctx.accounts.bond_vault.to_account_info(),
+            &ctx.accounts.bond_mint.to_account_info(),
+            &ctx.accounts.seller_bond_account.to_account_info(),
+            &ctx.accounts.quote.to_account_info(),
             refund,
             ctx.accounts.bond_mint.decimals,
+            ctx.remaining_accounts,
+            signer_seeds,
         )?;
     }
 

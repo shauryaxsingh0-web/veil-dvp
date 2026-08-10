@@ -14,7 +14,7 @@ section beats a half-working confidential system that cannot be demonstrated.
 |---|---|---|
 | **M0** Foundation | Env verified, deps pinned, repo scaffolded, specs written, programs build, test runner works, CI | ✅ **Complete** |
 | **M1** Public DvP spine | Mock tokens, quote lifecycle, atomic two-leg settlement, conservation + replay + rollback tests | 🟢 **Core complete** (close_quote + expire_quote outstanding) |
-| **M2** Eligibility | Token-2022 bond, registry, transfer hook, approve/revoke/expire, substitution tests | ⬜ |
+| **M2** Eligibility | Token-2022 bond, registry, transfer hook, approve/revoke/expire, substitution tests | ✅ **Complete** — 62 tests |
 | **M3** Quote integrity | Terms hash, nonce, domain separation, offchain signed RFQ, adversarial tests | ⬜ |
 | **M4** Confidential settlement | Confidential accounts, proofs, confidential cash leg, pending balances, invalid-proof tests | ⬜ |
 | **M5** Product | Frontend, seed/demo scripts, receipts, attack lab, error handling | ⬜ |
@@ -73,14 +73,46 @@ account byte-identical.
   passed only because settlement was broken for an unrelated reason. Positive
   tests are what caught it. Every negative test now has a positive counterpart.
 
-## M2 — Eligibility ⬜
+## M2 — Eligibility ✅
 
-- [ ] `ExtraAccountMetaList` initialization
-- [ ] `execute` transfer-hook entrypoint (the part deliberately not stubbed in M0)
-- [ ] Attach the hook to the VBILL mint at creation
-- [ ] Expiry and revocation paths
-- [ ] Tests: revoked buyer, expired buyer, unregistered buyer, revoked seller,
-      missing eligibility account, substituted registry, wrong hook program
+Completed 2026-08-10. **62 tests passing** (was 36 at M1); fmt and clippy clean.
+
+- [x] Bond mint created with the real Token-2022 `TransferHook` extension
+- [x] `initialize_extra_account_meta_list` — the ELAM recipe at the
+      interface-mandated address
+- [x] `execute` transfer-hook entrypoint performing real validation
+- [x] `set_registry_paused` — added because the hook's `paused` check would
+      otherwise have been unreachable dead code
+- [x] Registry stores the recognised `settlement_program` (immutable after init)
+- [x] Approval, revocation, expiry — all proven through real Token-2022 transfers
+- [x] Escrow compatibility without a blanket program whitelist
+- [x] M1 atomicity/rollback/replay/expiry re-proven with the hook enabled
+
+### Findings
+
+1. **`anchor_spl::token_interface::transfer_checked` cannot drive a hook-enabled
+   mint.** It builds a fixed four-account instruction and ignores
+   `remaining_accounts`. Every bond transfer now goes through
+   `veil-settlement/src/token_cpi.rs`, which builds the instruction by hand and
+   calls `spl_transfer_hook_interface::onchain::add_extra_accounts_for_execute_cpi`.
+   This was the only Milestone 1 change M2 required.
+2. **Anchor 1.x removed the `#[interface]` macro.** Every transfer-hook tutorial
+   still uses it. The 1.1.2 replacement is
+   `#[instruction(discriminator = ExecuteInstruction::SPL_DISCRIMINATOR_SLICE)]`.
+3. **Anchor 1.1.2's `Context` has one lifetime, not four.** `Context<'info, T<'info>>`,
+   not `Context<'a, 'b, 'c, 'info, T<'info>>`.
+4. **Token-2022 v10 validates the extra accounts itself**, rejecting a mismatch
+   with `AccountResolutionError::IncorrectAccount` (2 724 315 840) *before*
+   invoking the hook. The hook's own `check_account_infos` is therefore defence
+   in depth on a path not reachable through a normal transfer. Documented rather
+   than claimed as independent evidence.
+5. `mint_to` does **not** invoke a transfer hook — only `Transfer`/`TransferChecked` do.
+
+### Not done in M2
+
+- Substituted *token program* test (INV-08 stays 🟠).
+- `expire_quote` / `close_quote` remain outstanding from M1 (INV-14 stays 🟠).
+- Devnet verification: everything so far is LiteSVM with Token-2022 v10.
 
 ---
 

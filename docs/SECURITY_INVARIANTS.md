@@ -1,10 +1,10 @@
 # Veil DvP — Security Invariants
 
-These fifteen invariants are **acceptance conditions**, not aspirations.
+These eighteen invariants are **acceptance conditions**, not aspirations.
 
 Rules of engagement:
 
-1. Every invariant has an ID, `INV-01` … `INV-15`.
+1. Every invariant has an ID, `INV-01` … `INV-18`.
 2. Every invariant names the code that enforces it and the test that proves it.
 3. **An invariant with no passing test is not implemented.** The status column may not read
    `✅ Enforced` until a test has been executed and observed to pass.
@@ -19,7 +19,7 @@ function does **not** mean quote terms are enforced — it means the hash is
 injective. The invariant is only `✅` when an end-to-end test shows the *attack*
 failing against the real program.
 
-**Last verified:** 2026-08-10, M1. `cargo test --workspace` → **36 passed, 0 failed**.
+**Last verified:** 2026-08-10, M2. `cargo test --workspace` → **62 passed, 0 failed**.
 `cargo fmt --check` and `cargo clippy -D warnings` both clean.
 
 ---
@@ -37,7 +37,7 @@ which one leg has landed and the other has not.
 **Proven by:** `tests/adversarial/atomicity.rs` — force the second leg to fail (insufficient cash)
 and assert *both* balances are byte-identical to their pre-transaction values.
 
-**Status:** ⬜ Not started
+**Status:** ✅ Enforced
 
 ---
 
@@ -53,7 +53,7 @@ and it holds no mint authority over either asset.
 `Σ bond_balances_before == Σ bond_balances_after` and the same for cash, across every settlement
 path, including the vaults.
 
-**Status:** ⬜ Not started
+**Status:** ✅ Enforced
 
 ---
 
@@ -70,7 +70,7 @@ called from every settle instruction.
 **Proven by:** `tests/adversarial/terms_binding.rs` — one test per bound field, each mutating a
 single field and asserting `ErrorCode::TermsHashMismatch`.
 
-**Status:** ⬜ Not started
+**Status:** 🟠 Partial
 
 ---
 
@@ -85,7 +85,7 @@ single field and asserting `ErrorCode::TermsHashMismatch`.
 **Proven by:** `tests/adversarial/authorization.rs` — wrong signer for each of the four
 operations.
 
-**Status:** ⬜ Not started
+**Status:** ✅ Enforced
 
 ---
 
@@ -97,11 +97,13 @@ operations.
 pointing at `eligibility-hook`; the token program CPIs into it on every transfer, and a returned
 error fails the whole transfer.
 
-**Enforced in:** `programs/eligibility-hook/src/lib.rs::execute`
-**Proven by:** `tests/adversarial/eligibility.rs` — revoked buyer, expired buyer, never-approved
-buyer, revoked seller; all must fail with balances unchanged.
+**Enforced in:** `programs/eligibility-hook/src/policy.rs` (decision) and
+`instructions/execute.rs` (entrypoint).
+**Proven by:** `tests/adversarial/hook.rs` — unapproved sender, unapproved destination, revoked
+sender, revoked destination, expired approval, paused registry. Each asserts the exact error and
+an unchanged balance, and each has a control in `tests/integration/hook.rs`.
 
-**Status:** ⬜ Not started
+**Status:** ✅ Enforced
 
 ---
 
@@ -117,7 +119,7 @@ vaults are empty after settlement, so even a status bug cannot move value twice.
 **Proven by:** `tests/adversarial/replay.rs` — settle, then resubmit the identical instruction;
 assert `ErrorCode::InvalidQuoteStatus` and unchanged balances.
 
-**Status:** ⬜ Not started
+**Status:** ✅ Enforced
 
 ---
 
@@ -131,7 +133,7 @@ settle path. Expiry is exclusive: `now == expiry` is already expired.
 **Enforced in:** every settle instruction.
 **Proven by:** `tests/adversarial/expiry.rs` — warp the test clock past expiry, attempt settle.
 
-**Status:** ⬜ Not started
+**Status:** ✅ Enforced
 
 ---
 
@@ -151,7 +153,7 @@ settle path. Expiry is exclusive: `now == expiry` is already expired.
 **Proven by:** `tests/adversarial/substitution.rs` — attacker mint, attacker vault, legacy
 SPL-Token program, mismatched ATA.
 
-**Status:** ⬜ Not started
+**Status:** 🟠 Partial
 
 ---
 
@@ -166,7 +168,7 @@ for `quote.cash_mint`. Both are derived in-program and compared.
 **Enforced in:** `settle_public` / `settle_confidential_cash` account structs.
 **Proven by:** `tests/adversarial/destination.rs` — pass an attacker ATA as bond destination.
 
-**Status:** ⬜ Not started
+**Status:** ✅ Enforced
 
 ---
 
@@ -182,7 +184,7 @@ casts that can truncate a financial amount.
 **Proven by:** `tests/unit/math.rs` including `u64::MAX` boundary cases, plus a proptest that
 `checked_*` never wraps.
 
-**Status:** ⬜ Not started
+**Status:** 🟠 Partial
 
 ---
 
@@ -199,7 +201,7 @@ read via `AccountInfo`.
 **Proven by:** `tests/adversarial/pda_integrity.rs` — non-canonical bump, wrong seeds, account of
 the correct size but wrong discriminator.
 
-**Status:** ⬜ Not started
+**Status:** 🟠 Partial
 
 ---
 
@@ -232,7 +234,7 @@ enough that the code looks atomic, we must observe the post-failure state.
 **Proven by:** `tests/adversarial/rollback.rs` — snapshot every account before, force leg-two
 failure, snapshot after, assert byte equality including `quote.status`.
 
-**Status:** ⬜ Not started
+**Status:** ✅ Enforced
 
 ---
 
@@ -249,7 +251,7 @@ account it did not create.
 **Proven by:** `tests/integration/custody.rs` — after settle/cancel/expire, assert vault balance
 is 0, vault is closed, and no user account has a live delegate.
 
-**Status:** ⬜ Not started
+**Status:** 🟠 Partial
 
 ---
 
@@ -269,28 +271,111 @@ asserts the documented authority matches reality.
 
 ---
 
+## INV-16 — Transfer-hook non-bypassability
+
+> The eligibility policy is enforced by the **asset**, not by our program or our
+> UI. Calling Token-2022 directly must still trigger it, and the hook must
+> refuse to run outside a genuine transfer.
+
+**Mechanism.** Two halves.
+
+1. The bond mint carries the Token-2022 `TransferHook` extension, so the token
+   program CPIs into `eligibility_hook` on *every* transfer of that mint —
+   including transfers that never touch `veil-settlement`.
+2. The hook checks the `TransferHookAccount.transferring` flag on both the
+   source and destination accounts. Token-2022 sets that flag only for the
+   duration of a real transfer. Without this check the hook would be a free
+   oracle anyone could invoke with hand-picked accounts.
+
+**Enforced in:** `programs/eligibility-hook/src/policy.rs::assert_transferring`,
+called from `instructions/execute.rs`.
+**Proven by:** `tests/adversarial/hook.rs`
+— `unauthorized_sender_direct_transfer_fails`,
+`unauthorized_destination_direct_transfer_fails`,
+`hook_refuses_to_run_outside_a_transfer`.
+Control: `tests/integration/hook.rs::authorized_direct_token_2022_transfer_succeeds`.
+
+**Status:** ✅ Enforced
+
+---
+
+## INV-17 — Policy-account authenticity
+
+> Compliance state cannot be spoofed. A substituted registry or participant
+> record must fail.
+
+**Mechanism.** Three independent layers:
+
+1. The mint's `ExtraAccountMetaList` pins each extra account to a derivation
+   recipe. **Token-2022 resolves that recipe itself and rejects a mismatch with
+   `AccountResolutionError::IncorrectAccount` before the hook is even invoked.**
+2. The hook independently re-runs `ExtraAccountMetaList::check_account_infos`.
+3. `policy::load_participant` re-derives the PDA, checks the owning program, the
+   Anchor discriminator, and the record's own `registry`/`owner` fields.
+
+Layer 1 pre-empts layer 2 for ordinary transfers, so layer 2 is defence in depth
+against a future change in Token-2022's resolution behaviour rather than a
+reachable path today. This is stated explicitly rather than claimed as
+independent evidence.
+
+**Enforced in:** `instructions/initialize_extra_account_meta_list.rs`,
+`instructions/execute.rs`, `policy.rs::load_participant`.
+**Proven by:** `tests/adversarial/hook.rs`
+— `a_substituted_participant_account_fails`, `a_registry_for_another_mint_fails`,
+`omitting_the_hook_accounts_fails`.
+
+**Status:** ✅ Enforced (layer 1 + layer 3; layer 2 unreachable, documented)
+
+---
+
+## INV-18 — Escrow does not launder eligibility
+
+> Recognising settlement escrow vaults must not become a way to move bonds to
+> unauthorised wallets.
+
+**Mechanism.** The hook exempts a token account from the participant check only
+when `token_account == PDA(["vault", token_account.owner, mint], settlement_program)`.
+That set is exactly the vaults the settlement program can sign for — it is not a
+blanket permission for that program. The exemption is **one-sided**: the
+counterparty must still be an approved participant.
+
+**Enforced in:** `policy.rs::is_settlement_vault`, `policy.rs::authorize_side`.
+**Proven by:** `tests/adversarial/hook.rs`
+— `revoking_the_buyer_blocks_settlement_and_rolls_the_whole_thing_back`,
+`revoking_the_seller_blocks_the_cancel_refund`,
+`an_unapproved_seller_cannot_create_a_quote`.
+Control: `tests/integration/hook.rs::settlement_still_works_with_a_hook_enabled_bond`.
+
+**Status:** ✅ Enforced
+
+---
+
 ## Traceability matrix
 
 | Invariant | Program code | Test file | Status | What is actually proven today |
 |---|---|---|---|---|
-| INV-01 Atomicity | `settle_public.rs` | `adversarial/settlement.rs` | ✅ | A settlement bundled with a failing instruction leaves **every** balance and the quote status byte-identical, in both instruction orderings; the same settlement then succeeds alone. |
+| INV-01 Atomicity | `settle_public.rs` | `adversarial/settlement.rs`, `adversarial/hook.rs` | ✅ | As M1, **plus** re-proven with a hook-enabled bond: `hooked_settlement_is_discarded_when_the_transaction_fails`, and a hook veto on the bond leg leaves the cash leg uncommitted. |
 | INV-02 Conservation | all settle paths | `integration/settlement.rs` | ✅ | Σ bonds and Σ cash across both parties **and both vaults** are identical before and after settlement. |
 | INV-03 Exact terms | `state/quote.rs`, `settle_public.rs` | `adversarial/settlement.rs` | 🟠 | Hash proven injective over all 12 bound fields; recomputed and compared on the settle path; substituted mint rejected. The `TermsHashMismatch` branch itself is unreachable while the account constraints fire first — a direct test needs M3's offchain quotes. |
 | INV-04 Authorization | account structs | `adversarial/settlement.rs` | ✅ | A third party cannot settle, accept or cancel; the seller cannot cancel after acceptance; a non-admin cannot pause. |
-| INV-05 Eligibility | `eligibility-hook/src/lib.rs` | `programs/eligibility-hook` unit tests | 🟠 | `is_eligible_at` proven, including the exclusive expiry boundary. The `execute` hook entrypoint is **deliberately not implemented** (M2). |
+| INV-05 Eligibility | `eligibility-hook/src/{policy,instructions/execute}.rs` | `adversarial/hook.rs`, `integration/hook.rs` | ✅ | Unapproved sender and destination, revoked sender and destination, and expired approval all fail a **real Token-2022 transfer**, each with the exact error and an unchanged balance. Every case has a passing control. |
 | INV-06 Single execution | `settle_public.rs` | `adversarial/settlement.rs` | ✅ | Replaying a settled quote fails, moves nothing, and does not double-count `quotes_settled`. A duplicate `quote_id` fails at PDA creation. Double acceptance fails. |
 | INV-07 Expiry | all settle paths | `adversarial/settlement.rs` | ✅ | Clock warped to exactly `expiry`: both settle and accept fail, balances unchanged. Boundary confirmed exclusive. |
-| INV-08 No substitution | account structs | `adversarial/settlement.rs` | 🟠 | A substituted mint is rejected. Substituted token *program*, substituted vault and malformed remaining-accounts tests still to come (M2). |
+| INV-08 No substitution | account structs, ELAM | `adversarial/settlement.rs`, `adversarial/hook.rs` | 🟠 | Substituted mint, substituted participant record, foreign registry and omitted hook accounts all rejected. A substituted *token program* is still untested. |
 | INV-09 No arbitrary destination | account structs | `adversarial/settlement.rs` | ✅ | Delivery to an attacker-owned bond account fails; payment to an attacker-owned cash account fails; attacker balances stay at 0. |
 | INV-10 Safe arithmetic | `math.rs` | `programs/veil-settlement` unit tests | 🟠 | Helpers reject `u64`/`i64` boundary overflow and are used on the counter paths. `overflow-checks = true`. No property/fuzz test yet (M6). |
 | INV-11 PDA integrity | account structs | `integration/config.rs` | 🟠 | Canonical bumps stored at init and reused via `bump = account.bump`. A non-canonical-bump attack test is still missing. |
 | INV-12 Proof binding | `settle_confidential_cash.rs` | `confidential/` | ⬜ | Not started (M4). `create_quote` rejects `ConfidentialCash` with `ConfidentialNotImplemented` rather than pretending. |
-| INV-13 Rollback | single-instruction design | `adversarial/settlement.rs` | ✅ | Whole-snapshot equality assertion, not a spot check: all four user balances plus both vault balances plus quote status. |
+| INV-13 Rollback | single-instruction design | `adversarial/settlement.rs`, `adversarial/hook.rs` | ✅ | Whole-snapshot equality, not a spot check. The critical M2 case: revoking the buyer *after* their cash is escrowed makes settlement fail at the bond leg, and the cash leg is proven not to have moved. |
 | INV-14 No hidden custody | vault design | `integration/settlement.rs` | 🟠 | Cancel refunds in full and **closes** the vault. Escrow is per-quote, never a wallet delegate. `close_quote` for settled quotes is not implemented, so settled vaults linger at zero balance. |
 | INV-15 Upgrade transparency | docs + UI | `scripts/verify-deployment.ts` | ⬜ | Not started (M6). |
 
-**Six invariants are now genuinely enforced with adversarial evidence.** The
-rest are honestly marked. Note that during M1 the negative tests initially all
-passed *vacuously* because `settle_public` was failing for an unrelated reason —
-which is exactly why every "must fail" test in this suite is paired with a
-positive test proving the operation succeeds when it should.
+**Ten invariants are now enforced with adversarial evidence** (INV-01, 02, 04,
+05, 06, 07, 09, 13, 16, 17, 18 — with INV-17 carrying a documented caveat about
+which layer is reachable). Four remain partial and three not started.
+
+Note that during M1 the negative tests initially all passed *vacuously* because
+`settle_public` was failing for an unrelated reason. That is why every "must
+fail" test in this suite is paired with a control proving the operation succeeds
+when the attacked condition is removed, and why the M2 suite asserts the **exact
+error** rather than merely `is_err()`.

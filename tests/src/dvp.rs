@@ -10,8 +10,9 @@
 //! the behaviour under test rather than about setup drift.
 
 use anchor_lang::{
-    prelude::Pubkey, solana_program::instruction::Instruction, system_program, InstructionData,
-    ToAccountMetas,
+    prelude::Pubkey,
+    solana_program::instruction::{AccountMeta, Instruction},
+    system_program, InstructionData, ToAccountMetas,
 };
 use litesvm::types::FailedTransactionMetadata;
 use solana_keypair::Keypair;
@@ -76,10 +77,24 @@ pub struct Dvp {
     pub seller_cash: Pubkey,
     pub buyer_bond: Pubkey,
     pub buyer_cash: Pubkey,
+    /// True when `bond_mint` carries the Token-2022 Transfer Hook extension.
+    /// Drives whether the compliance accounts are appended to bond transfers.
+    pub hook_enabled: bool,
 }
 
 impl Dvp {
     pub fn new() -> Self {
+        Self::build(false)
+    }
+
+    /// The Milestone 2 fixture: identical to [`Dvp::new`] except the bond mint
+    /// carries a real Transfer Hook extension, the registry and
+    /// ExtraAccountMetaList exist, and seller and buyer are both approved.
+    pub fn new_hooked() -> Self {
+        Self::build(true)
+    }
+
+    fn build(hooked: bool) -> Self {
         let mut env = TestEnv::new();
 
         let admin = env.actor(100);
@@ -91,8 +106,19 @@ impl Dvp {
         env.send(&[initialize_config_ix(&admin.pubkey())], &admin, &[])
             .expect("initialize_config failed");
 
-        // Mock assets.
-        let bond_mint = env.create_mint(&issuer, &issuer.pubkey(), BOND_DECIMALS);
+        // Mock assets. The bond either carries the transfer hook or does not;
+        // everything downstream is identical, which is what makes the M1 suite
+        // a genuine regression test for the M2 changes.
+        let bond_mint = if hooked {
+            env.create_mint_with_hook(
+                &issuer,
+                &issuer.pubkey(),
+                BOND_DECIMALS,
+                &eligibility_hook::ID,
+            )
+        } else {
+            env.create_mint(&issuer, &issuer.pubkey(), BOND_DECIMALS)
+        };
         let cash_mint = env.create_mint(&issuer, &issuer.pubkey(), CASH_DECIMALS);
 
         // Every party gets an account for both assets, so a test can always
@@ -102,6 +128,40 @@ impl Dvp {
         let buyer_bond = env.create_ata(&buyer, &buyer.pubkey(), &bond_mint);
         let buyer_cash = env.create_ata(&buyer, &buyer.pubkey(), &cash_mint);
 
+        // The registry must exist before the first bond transfer, because
+        // `mint_to` also invokes the hook.
+        if hooked {
+            env.send(
+                &[
+                    crate::hook::initialize_registry_ix(
+                        &admin.pubkey(),
+                        &bond_mint,
+                        veil_settlement::ID,
+                    ),
+                    crate::hook::initialize_elam_ix(&admin.pubkey(), &bond_mint),
+                ],
+                &admin,
+                &[],
+            )
+            .expect("registry / ELAM setup failed");
+
+            for owner in [seller.pubkey(), buyer.pubkey()] {
+                env.send(
+                    &[crate::hook::approve_participant_ix(
+                        &admin.pubkey(),
+                        &bond_mint,
+                        &owner,
+                        eligibility_hook::constants::NO_EXPIRY,
+                        *b"GB",
+                    )],
+                    &admin,
+                    &[],
+                )
+                .expect("approve_participant failed");
+            }
+        }
+
+        // NB: `mint_to` is not a transfer, so it does not invoke the hook.
         env.mint_to(&issuer, &bond_mint, &issuer, &seller_bond, SELLER_BONDS);
         env.mint_to(&issuer, &cash_mint, &issuer, &buyer_cash, BUYER_CASH);
 
@@ -117,6 +177,21 @@ impl Dvp {
             seller_cash,
             buyer_bond,
             buyer_cash,
+            hook_enabled: hooked,
+        }
+    }
+
+    /// Compliance accounts for a bond transfer between two owners, or an empty
+    /// list when the bond mint has no hook.
+    pub fn bond_extras(
+        &self,
+        source_owner: &Pubkey,
+        destination_owner: &Pubkey,
+    ) -> Vec<AccountMeta> {
+        if self.hook_enabled {
+            crate::hook::transfer_extra_accounts(&self.bond_mint, source_owner, destination_owner)
+        } else {
+            Vec::new()
         }
     }
 
@@ -160,6 +235,52 @@ impl Dvp {
         Quote::try_deserialize(&mut data).expect("quote failed to deserialize")
     }
 
+    /// Read the hook's registry for the bond mint.
+    pub fn read_registry(&self) -> eligibility_hook::state::Registry {
+        use anchor_lang::AccountDeserialize;
+        let key = crate::hook::registry_pda(&self.bond_mint);
+        let acct = self
+            .env
+            .svm
+            .get_account(&key)
+            .expect("registry does not exist — fixture is not hook-enabled");
+        let mut data: &[u8] = &acct.data;
+        eligibility_hook::state::Registry::try_deserialize(&mut data).expect("registry decode")
+    }
+
+    /// Read a participant record, or `None` if it was never created.
+    pub fn read_participant(&self, owner: &Pubkey) -> Option<eligibility_hook::state::Participant> {
+        use anchor_lang::AccountDeserialize;
+        let registry = crate::hook::registry_pda(&self.bond_mint);
+        let key = crate::hook::participant_pda(&registry, owner);
+        let acct = self.env.svm.get_account(&key)?;
+        if acct.owner != eligibility_hook::ID {
+            return None;
+        }
+        let mut data: &[u8] = &acct.data;
+        eligibility_hook::state::Participant::try_deserialize(&mut data).ok()
+    }
+
+    /// Admin approves a wallet for the bond mint.
+    pub fn approve(&mut self, owner: &Pubkey, expiry: i64) -> TxResult {
+        let ix = crate::hook::approve_participant_ix(
+            &self.admin.pubkey(),
+            &self.bond_mint,
+            owner,
+            expiry,
+            *b"GB",
+        );
+        let admin = self.admin.insecure_clone();
+        self.env.send(&[ix], &admin, &[])
+    }
+
+    /// Admin revokes a wallet for the bond mint.
+    pub fn revoke(&mut self, owner: &Pubkey) -> TxResult {
+        let ix = crate::hook::revoke_participant_ix(&self.admin.pubkey(), &self.bond_mint, owner);
+        let admin = self.admin.insecure_clone();
+        self.env.send(&[ix], &admin, &[])
+    }
+
     pub fn read_config(&self) -> Config {
         use anchor_lang::AccountDeserialize;
         let acct = self.env.svm.get_account(&config_pda()).expect("no config");
@@ -198,6 +319,10 @@ impl Dvp {
             bond_amount,
             cash_amount,
             expiry,
+            self.bond_extras(
+                &self.seller.pubkey(),
+                &quote_pda(&self.seller.pubkey(), &quote_id),
+            ),
         );
         let seller = self.seller.insecure_clone();
         self.env.send(&[ix], &seller, &[])
@@ -222,6 +347,7 @@ impl Dvp {
             &self.cash_mint,
             &self.buyer_bond,
             &self.seller_cash,
+            self.bond_extras(&self.quote_key(&quote_id), &self.buyer.pubkey()),
         );
         let buyer = self.buyer.insecure_clone();
         self.env.send(&[ix], &buyer, &[])
@@ -233,6 +359,7 @@ impl Dvp {
             &self.quote_key(&quote_id),
             &self.bond_mint,
             &self.seller_bond,
+            self.bond_extras(&self.quote_key(&quote_id), &self.seller.pubkey()),
         );
         let seller = self.seller.insecure_clone();
         self.env.send(&[ix], &seller, &[])
@@ -288,6 +415,7 @@ pub fn create_quote_ix(
     bond_amount: u64,
     cash_amount: u64,
     expiry: i64,
+    extras: Vec<AccountMeta>,
 ) -> Instruction {
     let quote = quote_pda(seller, &quote_id);
     Instruction::new_with_bytes(
@@ -312,7 +440,10 @@ pub fn create_quote_ix(
             token_program: token_2022_id(),
             system_program: system_program::ID,
         }
-        .to_account_metas(None),
+        .to_account_metas(None)
+        .into_iter()
+        .chain(extras)
+        .collect::<Vec<_>>(),
     )
 }
 
@@ -346,6 +477,7 @@ pub fn settle_public_ix(
     cash_mint: &Pubkey,
     buyer_bond_account: &Pubkey,
     seller_cash_account: &Pubkey,
+    extras: Vec<AccountMeta>,
 ) -> Instruction {
     Instruction::new_with_bytes(
         veil_settlement::ID,
@@ -362,7 +494,10 @@ pub fn settle_public_ix(
             seller_cash_account: *seller_cash_account,
             token_program: token_2022_id(),
         }
-        .to_account_metas(None),
+        .to_account_metas(None)
+        .into_iter()
+        .chain(extras)
+        .collect::<Vec<_>>(),
     )
 }
 
@@ -371,6 +506,7 @@ pub fn cancel_quote_ix(
     quote: &Pubkey,
     bond_mint: &Pubkey,
     seller_bond_account: &Pubkey,
+    extras: Vec<AccountMeta>,
 ) -> Instruction {
     Instruction::new_with_bytes(
         veil_settlement::ID,
@@ -384,6 +520,9 @@ pub fn cancel_quote_ix(
             seller_bond_account: *seller_bond_account,
             token_program: token_2022_id(),
         }
-        .to_account_metas(None),
+        .to_account_metas(None)
+        .into_iter()
+        .chain(extras)
+        .collect::<Vec<_>>(),
     )
 }

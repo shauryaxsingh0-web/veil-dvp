@@ -1,5 +1,5 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token_interface::{self, Mint, TokenAccount, TokenInterface, TransferChecked};
+use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 use crate::{
     constants::*,
@@ -71,8 +71,8 @@ pub struct CreateQuote<'info> {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn handle_create_quote(
-    ctx: Context<CreateQuote>,
+pub fn handle_create_quote<'info>(
+    ctx: Context<'info, CreateQuote<'info>>,
     quote_id: [u8; 32],
     buyer: Pubkey,
     bond_amount: u64,
@@ -150,18 +150,19 @@ pub fn handle_create_quote(
     // The seller parts with the bonds now. That is the point: at acceptance
     // time the buyer must be able to verify the asset is actually there, not
     // merely promised.
-    token_interface::transfer_checked(
-        CpiContext::new(
-            ctx.accounts.token_program.key(),
-            TransferChecked {
-                from: ctx.accounts.seller_bond_account.to_account_info(),
-                mint: ctx.accounts.bond_mint.to_account_info(),
-                to: ctx.accounts.bond_vault.to_account_info(),
-                authority: ctx.accounts.seller.to_account_info(),
-            },
-        ),
+    // Hook-aware: for a hook-enabled bond mint the eligibility hook runs inside
+    // this CPI and can veto, which fails `create_quote` entirely. The seller
+    // must therefore be an approved participant to even publish a quote.
+    crate::token_cpi::transfer_checked_with_hook(
+        &ctx.accounts.token_program.to_account_info(),
+        &ctx.accounts.seller_bond_account.to_account_info(),
+        &ctx.accounts.bond_mint.to_account_info(),
+        &ctx.accounts.bond_vault.to_account_info(),
+        &ctx.accounts.seller.to_account_info(),
         bond_amount,
         ctx.accounts.bond_mint.decimals,
+        ctx.remaining_accounts,
+        &[],
     )?;
 
     let config = &mut ctx.accounts.config;

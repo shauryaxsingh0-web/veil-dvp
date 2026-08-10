@@ -25,10 +25,11 @@ anchor-spl = "=1.1.2"
 solana-sha256-hasher = "3.1.0"
 
 # Token-2022 transfer-hook plumbing (used from Milestone 2 onward).
-spl-transfer-hook-interface = "=2.1.0"
-spl-tlv-account-resolution = "=0.11.1"
-spl-discriminator = "=0.4.1"
-spl-pod = "=0.6.0"
+spl-transfer-hook-interface = "2.1.0"
+spl-tlv-account-resolution = "0.11.1"
+spl-discriminator = "0.5.2"
+spl-pod = "0.7.3"
+spl-token-2022-interface = "2.1.0"
 
 # Test-only.
 #
@@ -41,7 +42,6 @@ litesvm = "0.10.0"
 # Instruction builders for constructing mock Token-2022 assets in tests. These
 # are the same *-interface crates anchor-spl 1.1.2 builds on, so there is no
 # second copy of the token types in the dependency graph.
-spl-token-2022-interface = "2.1.0"
 spl-associated-token-account-interface = "2.0.0"
 solana-message = "3.0.1"
 solana-transaction = "3.0.2"

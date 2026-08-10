@@ -21,3 +21,10 @@ pub struct ParticipantRevoked {
     pub owner: Pubkey,
     pub revoked_at: i64,
 }
+
+#[event]
+pub struct RegistryPauseToggled {
+    pub registry: Pubkey,
+    pub admin: Pubkey,
+    pub paused: bool,
+}

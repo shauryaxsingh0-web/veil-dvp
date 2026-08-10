@@ -28,12 +28,23 @@ pub struct InitializeRegistry<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn handle_initialize_registry(ctx: Context<InitializeRegistry>) -> Result<()> {
+/// `settlement_program` is the program whose escrow vaults this registry will
+/// recognise. Pass `Pubkey::default()` to disable escrow recognition entirely,
+/// which makes the policy a pure wallet-to-wallet allowlist.
+///
+/// It is set at initialization and immutable. Making it mutable would let a
+/// compromised admin point it at an attacker program whose "vaults" could then
+/// launder bonds past the allowlist.
+pub fn handle_initialize_registry(
+    ctx: Context<InitializeRegistry>,
+    settlement_program: Pubkey,
+) -> Result<()> {
     let registry = &mut ctx.accounts.registry;
 
     registry.version = REGISTRY_SCHEMA_VERSION;
     registry.mint = ctx.accounts.mint.key();
     registry.admin = ctx.accounts.admin.key();
+    registry.settlement_program = settlement_program;
     registry.paused = false;
     registry.approved_count = 0;
     registry.revoked_count = 0;

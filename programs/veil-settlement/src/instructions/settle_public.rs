@@ -12,7 +12,7 @@
 //! transfers happened, or the chain never saw either of them.
 
 use anchor_lang::prelude::*;
-use anchor_spl::token_interface::{self, Mint, TokenAccount, TokenInterface, TransferChecked};
+use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 use crate::{
     constants::*,
@@ -113,7 +113,7 @@ pub struct SettlePublic<'info> {
     pub token_program: Interface<'info, TokenInterface>,
 }
 
-pub fn handle_settle_public(ctx: Context<SettlePublic>) -> Result<()> {
+pub fn handle_settle_public<'info>(ctx: Context<'info, SettlePublic<'info>>) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
     let quote = &ctx.accounts.quote;
 
@@ -161,37 +161,35 @@ pub fn handle_settle_public(ctx: Context<SettlePublic>) -> Result<()> {
     // calls the eligibility hook inside this CPI, and the hook can veto — which
     // fails leg 1, fails this instruction, and therefore discards everything.
     // ======================================================================
-    token_interface::transfer_checked(
-        CpiContext::new_with_signer(
-            ctx.accounts.token_program.key(),
-            TransferChecked {
-                from: ctx.accounts.bond_vault.to_account_info(),
-                mint: ctx.accounts.bond_mint.to_account_info(),
-                to: ctx.accounts.buyer_bond_account.to_account_info(),
-                authority: ctx.accounts.quote.to_account_info(),
-            },
-            signer_seeds,
-        ),
+    crate::token_cpi::transfer_checked_with_hook(
+        &ctx.accounts.token_program.to_account_info(),
+        &ctx.accounts.bond_vault.to_account_info(),
+        &ctx.accounts.bond_mint.to_account_info(),
+        &ctx.accounts.buyer_bond_account.to_account_info(),
+        &ctx.accounts.quote.to_account_info(),
         bond_amount,
         ctx.accounts.bond_mint.decimals,
+        ctx.remaining_accounts,
+        signer_seeds,
     )?;
 
     // Leg 2 is the payment. If this returns Err — insufficient funds, a frozen
     // account, anything — leg 1 above is never committed. Not reversed:
     // never committed.
-    token_interface::transfer_checked(
-        CpiContext::new_with_signer(
-            ctx.accounts.token_program.key(),
-            TransferChecked {
-                from: ctx.accounts.cash_vault.to_account_info(),
-                mint: ctx.accounts.cash_mint.to_account_info(),
-                to: ctx.accounts.seller_cash_account.to_account_info(),
-                authority: ctx.accounts.quote.to_account_info(),
-            },
-            signer_seeds,
-        ),
+    // The same helper for symmetry. The cash mint carries no transfer hook, so
+    // this degrades to a plain `transfer_checked` — but routing both legs
+    // through one path means a future confidential or hook-enabled cash mint
+    // does not need this call site changed again.
+    crate::token_cpi::transfer_checked_with_hook(
+        &ctx.accounts.token_program.to_account_info(),
+        &ctx.accounts.cash_vault.to_account_info(),
+        &ctx.accounts.cash_mint.to_account_info(),
+        &ctx.accounts.seller_cash_account.to_account_info(),
+        &ctx.accounts.quote.to_account_info(),
         cash_amount,
         ctx.accounts.cash_mint.decimals,
+        ctx.remaining_accounts,
+        signer_seeds,
     )?;
     // ======================================================================
 

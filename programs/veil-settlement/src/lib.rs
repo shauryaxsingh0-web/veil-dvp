@@ -21,6 +21,7 @@ pub mod events;
 pub mod instructions;
 pub mod math;
 pub mod state;
+pub mod token_cpi;
 
 use anchor_lang::prelude::*;
 
@@ -51,8 +52,8 @@ pub mod veil_settlement {
 
     /// Seller publishes an OTC quote and funds the bond escrow.
     #[allow(clippy::too_many_arguments)]
-    pub fn create_quote(
-        ctx: Context<CreateQuote>,
+    pub fn create_quote<'info>(
+        ctx: Context<'info, CreateQuote<'info>>,
         quote_id: [u8; 32],
         buyer: Pubkey,
         bond_amount: u64,
@@ -77,14 +78,14 @@ pub mod veil_settlement {
     }
 
     /// Seller withdraws an unaccepted quote and reclaims the escrowed bonds.
-    pub fn cancel_quote(ctx: Context<CancelQuote>) -> Result<()> {
+    pub fn cancel_quote<'info>(ctx: Context<'info, CancelQuote<'info>>) -> Result<()> {
         instructions::cancel_quote::handle_cancel_quote(ctx)
     }
 
     /// **Atomic delivery versus payment.** Both token transfers happen in this
     /// single instruction, so Solana's transaction atomicity guarantees the
     /// bond moves if and only if the cash moves (INV-01).
-    pub fn settle_public(ctx: Context<SettlePublic>) -> Result<()> {
+    pub fn settle_public<'info>(ctx: Context<'info, SettlePublic<'info>>) -> Result<()> {
         instructions::settle_public::handle_settle_public(ctx)
     }
 }

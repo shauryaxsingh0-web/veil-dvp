@@ -17,7 +17,8 @@ system for tokenized financial assets on Solana.
 **Educational devnet prototype for a Solana Hacker House London application.
 Deadline 2026-08-31. Unaudited. Mock assets only. Never mainnet.**
 
-**Current milestone: M1 — public DvP spine.** M0 complete (see `docs/ROADMAP.md`).
+**Current milestone: M3 — quote integrity.** M0, M1 and M2 complete (see `docs/ROADMAP.md`).
+**62 tests passing**, fmt and clippy clean.
 
 ---
 
@@ -135,6 +136,11 @@ Escrow vaults, not delegates — see `docs/ARCHITECTURE.md` §5.
 | `anchor-spl` uses `spl-token-2022` ^11 | **No** — `spl-token-2022-interface` ^2. The heavyweight crate is client/test only. |
 | Exact-pinning `solana-*` dev deps | Breaks resolution (litesvm 0.10 needs `solana-keypair` ^3.1). Use caret ranges + committed `Cargo.lock`. |
 | "ZK ElGamal proof program is disabled" | **Stale.** Disabled 2025-06, audited, **re-enabled devnet 2026-04/05, mainnet 2026-06**. Verify against `solana-program/token-2022#657`, not blogs. |
+| `#[interface]` for transfer hooks | **Removed in Anchor 1.x.** Use `#[instruction(discriminator = ExecuteInstruction::SPL_DISCRIMINATOR_SLICE)]`. Every tutorial is wrong about this. |
+| `Context<'a, 'b, 'c, 'info, T>` | **Anchor 1.1.2 has ONE lifetime**: `Context<'info, T<'info>>`. Needed whenever a handler touches `ctx.remaining_accounts`. |
+| `anchor_spl::token_interface::transfer_checked` works with a hook mint | **No.** It builds a fixed 4-account instruction and ignores `remaining_accounts`. Use `programs/veil-settlement/src/token_cpi.rs`. |
+| Token-2022 forwards extra accounts blindly to the hook | **No.** v10 resolves the ELAM itself and rejects a mismatch with `AccountResolutionError::IncorrectAccount` (2724315840) *before* calling the hook. |
+| `mint_to` triggers the transfer hook | **No.** Only `Transfer`/`TransferChecked` do. |
 
 Most Solana tutorials predating ~April 2026 will not compile against this stack.
 Read generated templates and crate sources instead.
@@ -143,17 +149,22 @@ Read generated templates and crate sources instead.
 
 ## Security invariants
 
-Fifteen, `INV-01`…`INV-15`, in `docs/SECURITY_INVARIANTS.md`. **An invariant
+Eighteen, `INV-01`…`INV-18`, in `docs/SECURITY_INVARIANTS.md`. **An invariant
 without a passing test is not implemented** — do not mark one `✅ Enforced`
 until a test has been executed and observed to pass.
 
-The four that shape most design decisions:
+The six that shape most design decisions:
 
 - **INV-01 Atomicity** — both legs in one instruction.
 - **INV-03 Exact terms** — `terms_hash` binds parties, mints, amounts, expiry,
   nonce, program ID and cluster domain.
 - **INV-06 Single execution** — status machine + `(seller, quote_id)` PDA seeding.
 - **INV-14 No hidden custody** — escrow vaults, never open-ended delegates.
+- **INV-16 Non-bypassability** — the policy is on the asset; direct Token-2022
+  transfers are gated, and the hook refuses to run outside a real transfer.
+- **INV-18 Escrow does not launder eligibility** — vaults are recognised
+  structurally as `PDA(["vault", owner, mint], settlement_program)`, and the
+  exemption is one-sided: the counterparty must still be approved.
 
 ---
 

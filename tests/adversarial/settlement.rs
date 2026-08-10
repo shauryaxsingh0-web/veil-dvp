@@ -114,6 +114,7 @@ fn a_third_party_cannot_settle_someone_elses_quote() {
         &d.cash_mint,
         &d.buyer_bond,
         &d.seller_cash,
+        d.bond_extras(&d.quote_key(&QID), &d.buyer.pubkey()),
     );
 
     let result = d.env.send(&[ix], &attacker, &[]);
@@ -167,6 +168,7 @@ fn a_third_party_cannot_cancel_a_quote() {
         &d.quote_key(&QID),
         &d.bond_mint,
         &attacker_bond,
+        d.bond_extras(&d.quote_key(&QID), &attacker.pubkey()),
     );
 
     assert!(
@@ -214,6 +216,7 @@ fn bonds_cannot_be_delivered_to_an_attacker_account() {
         &d.cash_mint,
         &attacker_bond,
         &d.seller_cash,
+        d.bond_extras(&d.quote_key(&QID), &attacker.pubkey()),
     );
 
     let buyer = d.buyer.insecure_clone();
@@ -242,6 +245,7 @@ fn payment_cannot_be_redirected_away_from_the_seller() {
         &d.cash_mint,
         &d.buyer_bond,
         &attacker_cash,
+        d.bond_extras(&d.quote_key(&QID), &d.buyer.pubkey()),
     );
 
     let buyer = d.buyer.insecure_clone();
@@ -274,6 +278,7 @@ fn a_substituted_mint_fails() {
         &d.cash_mint,
         &d.buyer_bond,
         &d.seller_cash,
+        d.bond_extras(&d.quote_key(&QID), &d.buyer.pubkey()),
     );
 
     let buyer = d.buyer.insecure_clone();
@@ -312,6 +317,7 @@ fn a_failure_anywhere_in_the_transaction_discards_the_settlement() {
         &d.cash_mint,
         &d.buyer_bond,
         &d.seller_cash,
+        d.bond_extras(&d.quote_key(&QID), &d.buyer.pubkey()),
     );
 
     // A transfer the buyer cannot possibly afford. It fails, so the whole
@@ -356,6 +362,7 @@ fn a_preceding_failure_also_discards_the_settlement() {
         &d.cash_mint,
         &d.buyer_bond,
         &d.seller_cash,
+        d.bond_extras(&d.quote_key(&QID), &d.buyer.pubkey()),
     );
 
     let buyer = d.buyer.insecure_clone();

@@ -24,6 +24,10 @@ custom-panic = []
 anchor-lang = { workspace = true }
 anchor-spl = { workspace = true }
 solana-sha256-hasher = { workspace = true }
+# Required because anchor-spl's `transfer_checked` cannot drive a hook-enabled
+# mint — see programs/veil-settlement/src/token_cpi.rs for the full explanation.
+spl-token-2022-interface = { workspace = true }
+spl-transfer-hook-interface = { workspace = true }
 
 [dev-dependencies]
 litesvm = { workspace = true }

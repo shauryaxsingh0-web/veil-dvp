@@ -27,6 +27,10 @@ custom-panic = []
 # attacks when used carelessly; see that file for why it is safe here.
 anchor-lang = { workspace = true, features = ["init-if-needed"] }
 anchor-spl = { workspace = true }
+spl-transfer-hook-interface = { workspace = true }
+spl-tlv-account-resolution = { workspace = true }
+spl-token-2022-interface = { workspace = true }
+spl-discriminator = { workspace = true }
 
 [dev-dependencies]
 litesvm = { workspace = true }
