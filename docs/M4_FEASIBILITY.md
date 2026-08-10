@@ -4,9 +4,10 @@
 verdicts have been removed rather than layered.
 
 **Verdict: NO-GO — one remaining condition.** The lifecycle executes end to end,
-every transaction is now captured, proof-context lifecycle is fully mapped, and
-two clean runs agree. The single unmet condition is **independent decryption of
-the confidential balances**; they are currently inferred, not read. §7.
+every transaction is captured, the proof-context lifecycle and rent are fully
+measured, and two clean runs agree. The unmet condition is **independent
+decryption of the confidential balances**: a verifier was built using the
+official crates and it does *not* decrypt, for a documented reason. §7.
 
 ---
 
@@ -130,9 +131,54 @@ move publicly. Both accounts show pending-credit counter 1.
 exposes no decrypt subcommand. So 474.750000 / 125.250000 are *inferred* from
 the public side and credit counters.
 
-Remaining work for GO: a small Rust utility using the pinned official crates to
-derive each ephemeral owner's decryption key and assert the plaintexts. No custom
-cryptography; keys never logged or written to artifacts.
+A verifier was built for exactly this: `tests/src/bin/m4_verify_balances.rs`,
+using only official crates — `solana-zk-sdk 4.0.0` for `AeKey` /
+`ElGamalKeypair` derivation and decryption, `spl-token-2022-interface` for
+account parsing. No custom cryptography. It never prints or serialises key
+material, and it carries negative controls (wrong signer, wrong public seed).
+
+**It does not decrypt, and that is the blocker.** The SPL client derives
+per-account keys from the owner's signature over a "public seed". Which bytes
+form that seed is a client-side convention the account data does not record, so
+the verifier probes candidates and asserts the winner against the on-chain
+`elgamal_pubkey` rather than trusting a guess. All four plausible candidates —
+token-account address, empty seed, mint address, owner address — fail to produce
+a decryptable balance:
+
+```
+FATAL: no candidate public seed produced a decryptable balance
+```
+
+Since the ciphertext was written by `spl-token-cli 5.6.1`, a prebuilt binary
+linked against its own `solana-zk-sdk`, the most likely cause is a **derivation
+or ciphertext-format change between that version and the 4.0.0 used here** —
+not a wrong seed. Confirming this requires reading the exact `spl-token-cli`
+5.6.1 / `spl-token-client` source for the version that produced these bytes and
+pinning the matching `solana-zk-sdk`.
+
+Until the plaintexts are actually read, 474.750000 / 125.250000 remain
+**inferred** from the public side and the credit counters. That inference is
+strong — the public side reconciles exactly and the counters are consistent — but
+it is not the direct evidence this gate requires.
+
+## 7b. Corrected transaction classification
+
+Rev 4 lumped seven transactions together as "proof prep". That was wrong: three
+of them run *after* the transfer. Cleanup cost must not be charged against
+pre-settlement preparation.
+
+| category | txs | bytes | CU | fees | created | closed | rent funded | rent recovered |
+|---|---|---|---|---|---|---|---|---|
+| **1 pre-transfer proof/context** | 4 | 3,104 | 223,250 | 35,000 | 3 | 0 | 8,539,920 | 0 |
+| **2 final confidential transfer** | 1 | **538** | **14,708** | 5,000 | 0 | 0 | 0 | 0 |
+| **3 post-transfer cleanup** | 3 | 711 | 9,900 | 15,000 | 0 | 3 | 0 | 8,539,920 |
+
+**Rent is fully recovered**: 8,539,920 lamports funded across three context
+accounts, 8,539,920 reclaimed on close. No unavoidable residue.
+
+The final transfer carries **8 accounts, 3 writable**, and those 8 include all
+three proof-context accounts — confirming by decoded account list, not
+inference, that this instruction consumes them.
 
 ## 8. Atomicity headroom — measured
 

@@ -19,6 +19,10 @@ solana-signer = { workspace = true }
 solana-message = { workspace = true }
 solana-transaction = { workspace = true }
 spl-token-2022-interface = { workspace = true }
+# Official key derivation + AES/ElGamal decryption for independent confidential
+# balance verification. No custom cryptography anywhere in this repo.
+solana-zk-sdk = "4.0.0"
+solana-pubkey = "3"
 spl-transfer-hook-interface = { workspace = true }
 solana-sdk-ids = { workspace = true }
 spl-associated-token-account-interface = { workspace = true }
@@ -82,3 +86,7 @@ path = "adversarial/rfq.rs"
 [[test]]
 name = "confidential_zk_probe"
 path = "confidential/zk_probe.rs"
+
+[[bin]]
+name = "m4-verify-balances"
+path = "src/bin/m4_verify_balances.rs"

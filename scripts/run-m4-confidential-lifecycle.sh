@@ -141,6 +141,16 @@ run() { # run <stage> <description> <cmd...>
 }
 T() { "$SPL" --config "$CFG" --program-id "$TOKEN_2022" "$@"; }
 
+# Snapshot an account's raw data so the verifier can decrypt offline.
+dump_account() { # dump_account <pubkey> <outfile>
+  "$SOLANA" --url "$URL" account "$1" --output json 2>/dev/null \
+    | python3 -c "
+import base64,json,sys
+d=json.load(sys.stdin)
+open(sys.argv[1],'wb').write(base64.b64decode(d['account']['data'][0]))
+" "$2"
+}
+
 : > "$LOGDIR/steps.tsv"
 
 # ------------------------------------------------------------------ lifecycle --
@@ -173,6 +183,7 @@ run apply "apply sender pending balance" \
   T apply-pending-balance --address "$SENDER_ATA" --owner "$KEYDIR/sender.json" || die "apply sender"
 
 echo "→ mid-flight balances"; T balance --address "$SENDER_ATA" | tee "$LOGDIR/sender-mid.txt"
+dump_account "$SENDER_ATA" "$LOGDIR/sender-after-deposit.bin"
 
 run transfer "CONFIDENTIAL transfer 125.250000 to recipient" \
   T transfer "$MINT" 125.25 "$RECIP_ATA" --confidential \
@@ -190,6 +201,25 @@ T display "$MINT"       > "$LOGDIR/mint-final.txt" 2>&1
 T supply "$MINT"        > "$LOGDIR/supply.txt" 2>&1
 T balance --address "$SENDER_ATA" > "$LOGDIR/sender-balance.txt" 2>&1
 T balance --address "$RECIP_ATA"  > "$LOGDIR/recipient-balance.txt" 2>&1
+
+dump_account "$SENDER_ATA" "$LOGDIR/sender-final.bin"
+dump_account "$RECIP_ATA"  "$LOGDIR/recipient-final.bin"
+
+echo "→ independent confidential-balance verification (official crates)"
+VERIFY_BIN="target/debug/m4-verify-balances"
+[ -x "$VERIFY_BIN" ] || cargo build -q -p veil-tests --bin m4-verify-balances 2>/dev/null
+"$VERIFY_BIN" \
+  "$KEYDIR/sender.json"    "$SENDER_ATA" "$LOGDIR/sender-final.bin"    474750000 \
+  "$KEYDIR/recipient.json" "$RECIP_ATA"  "$LOGDIR/recipient-final.bin" 125250000 \
+  | tee "$LOGDIR/confidential-verify.txt"
+grep -q "ALL PASS" "$LOGDIR/confidential-verify.txt" || die "confidential balance verification FAILED"
+
+echo "→ verifying the post-deposit snapshot (sender should hold 600.000000)"
+"$VERIFY_BIN" \
+  "$KEYDIR/sender.json" "$SENDER_ATA" "$LOGDIR/sender-after-deposit.bin" 600000000 \
+  "$KEYDIR/sender.json" "$SENDER_ATA" "$LOGDIR/sender-after-deposit.bin" 600000000 \
+  | tee "$LOGDIR/confidential-verify-deposit.txt"
+grep -q "ALL PASS" "$LOGDIR/confidential-verify-deposit.txt" || die "post-deposit verification FAILED"
 
 python3 scripts/m4_collect.py "$URL" "$LOGDIR" "$ART" \
   "$MINT" "$SENDER_ATA" "$RECIP_ATA" "$VAL_VER" "$SPL_VER" "$SENDER" "$RECIPIENT" || die "measurement collection"
