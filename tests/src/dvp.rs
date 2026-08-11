@@ -681,11 +681,16 @@ pub fn create_quote_ix(
     )
 }
 
+/// The pending-credit cap Veil configures every cash vault with. Matches what
+/// `spl-token-cli` uses, so a vault Veil made looks ordinary to other tooling.
+pub const MAX_PENDING_BALANCE_CREDIT_COUNTER: u64 = 65_536;
+
 /// `prepare_confidential_escrow`.
 ///
 /// `pubkey_validity_proof_context` is a plain address here: whether it is a
 /// genuine ZK-verified context is exactly what the program checks, so the
-/// builder must be able to pass one that is not.
+/// builder must be able to pass one that is not. The two AES ciphertexts are
+/// likewise caller-supplied — the program cannot compute them, having no key.
 #[allow(clippy::too_many_arguments)]
 pub fn prepare_confidential_escrow_ix(
     buyer: &Pubkey,
@@ -694,15 +699,17 @@ pub fn prepare_confidential_escrow_ix(
     buyer_cash_account: &Pubkey,
     pubkey_validity_proof_context: &Pubkey,
     escrow_amount: u64,
+    decryptable_zero_balance: [u8; 36],
+    new_decryptable_available_balance: [u8; 36],
 ) -> Instruction {
     Instruction::new_with_bytes(
         veil_settlement::ID,
         &veil_settlement::instruction::PrepareConfidentialEscrow {
             args: veil_settlement::instructions::ConfidentialEscrowArgs {
                 escrow_amount,
-                decryptable_zero_balance: [0u8; 36],
-                maximum_pending_balance_credit_counter: 65_536,
-                new_decryptable_available_balance: [0u8; 36],
+                decryptable_zero_balance,
+                maximum_pending_balance_credit_counter: MAX_PENDING_BALANCE_CREDIT_COUNTER,
+                new_decryptable_available_balance,
             },
         }
         .data(),
@@ -819,6 +826,68 @@ pub fn settle_public_ix(
         .chain(extras)
         .collect::<Vec<_>>(),
     )
+}
+
+/// `settle_confidential`: the public bond leg and the confidential cash leg in
+/// one instruction.
+///
+/// The four proof contexts are read-only and non-signer — measured, not
+/// assumed, in `artifacts/m4-context-replay.json`. `extras` carries the bond
+/// mint's transfer-hook accounts, exactly as `settle_public` does.
+#[allow(clippy::too_many_arguments)]
+pub fn settle_confidential_ix(
+    settler: &Pubkey,
+    quote: &Pubkey,
+    bond_mint: &Pubkey,
+    cash_mint: &Pubkey,
+    buyer_bond_account: &Pubkey,
+    seller_cash_account: &Pubkey,
+    contexts: ProofContexts,
+    args: veil_settlement::instructions::ConfidentialTransferArgs,
+    extras: Vec<AccountMeta>,
+) -> Instruction {
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::SettleConfidential { args }.data(),
+        veil_settlement::accounts::SettleConfidential {
+            settler: *settler,
+            config: config_pda(),
+            quote: *quote,
+            bond_mint: *bond_mint,
+            cash_mint: *cash_mint,
+            bond_vault: vault_pda(quote, bond_mint),
+            cash_vault: vault_pda(quote, cash_mint),
+            buyer_bond_account: *buyer_bond_account,
+            seller_cash_account: *seller_cash_account,
+            token_program: token_2022_id(),
+            equality_proof_context: contexts.equality,
+            ciphertext_validity_proof_context: contexts.validity,
+            range_proof_context: contexts.range,
+            amount_equality_proof_context: contexts.amount_equality,
+        }
+        .to_account_metas(None)
+        .into_iter()
+        .chain(extras)
+        .collect::<Vec<_>>(),
+    )
+}
+
+/// The four proof-context accounts a confidential settlement consumes.
+///
+/// Grouped so a caller cannot transpose two of them by accident — they are all
+/// the same type and three of the four are structurally interchangeable at the
+/// call site.
+#[derive(Clone, Copy, Debug)]
+pub struct ProofContexts {
+    /// `CiphertextCommitmentEquality` over the source's new balance.
+    pub equality: Pubkey,
+    /// `BatchedGroupedCiphertext3HandlesValidity` over the transfer amount.
+    pub validity: Pubkey,
+    /// `BatchedRangeProofU128` bounding the amounts.
+    pub range: Pubkey,
+    /// INV-22: `CiphertextCiphertextEquality` binding the quote's commitment to
+    /// this transfer's destination ciphertext.
+    pub amount_equality: Pubkey,
 }
 
 pub fn cancel_quote_ix(

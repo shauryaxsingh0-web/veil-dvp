@@ -11,13 +11,23 @@ publish = false
 name = "veil_tests"
 path = "src/lib.rs"
 
+# The integrated settlement harness. A binary rather than a `#[test]` because it
+# needs a running validator with the ZK ElGamal Proof program: `cargo test` must
+# stay runnable with no network and no validator.
+[[bin]]
+name = "veil-integrated"
+path = "src/bin/integrated.rs"
+
 [dependencies]
 anchor-lang = { workspace = true }
 litesvm = { workspace = true }
 solana-keypair = { workspace = true }
 solana-signer = { workspace = true }
-solana-message = { workspace = true }
-solana-transaction = { workspace = true }
+# `bincode` on both: the integrated harness serialises a signed transaction to
+# measure it and to submit it over plain JSON-RPC.
+solana-message = { workspace = true, features = ["bincode"] }
+solana-transaction = { workspace = true, features = ["bincode", "serde"] }
+solana-hash = "3"
 spl-token-2022-interface = { workspace = true }
 # NOTE: confidential *decryption* deliberately does NOT live in this crate. It
 # needs `solana-zk-sdk 7.0.1` / `spl-token-2022-interface 3.0.0` to match
@@ -33,6 +43,39 @@ bincode = "1.3"
 # on chain. This is the family the Anchor 1.1.2 programs must stay on.
 solana-zk-sdk = "4.0.0"
 spl-token-confidential-transfer-proof-extraction = "0.5"
+# ---------------------------------------------------------------------------
+# Proof GENERATION for the integrated harness — and why it is a SECOND
+# `solana-zk-sdk`, deliberately renamed.
+#
+# `solana-zk-sdk 4.0.0` above is the family the on-chain programs are pinned to,
+# and it is correct for everything the programs do: they never generate a proof,
+# they only read context accounts the ZK ElGamal Proof program wrote.
+#
+# It CANNOT generate proofs the live proof program accepts. Between 4.0.0 and
+# 7.0.1 the Fiat–Shamir transcript changed:
+#
+#     4.0.0   Transcript::new(b"pubkey-validity-instruction")
+#     7.0.1   Transcript::new(TRANSCRIPT_DOMAIN)
+#               .append_message(b"dom-sep", b"pubkey-validity-instruction")
+#
+# Different challenges, so a 4.0.0 proof fails verification outright —
+# `SigmaProof(PubkeyValidity, AlgebraicRelation)`, measured, not inferred. The
+# deployed program implements the 7.0.1 form.
+#
+# What did NOT change is the *instruction* encoding: the `ProofInstruction`
+# discriminants are variant-for-variant identical across the two, so the harness
+# encodes the verify instructions itself and only the proof BYTES come from here.
+zk = { package = "solana-zk-sdk", version = "7.0.1" }
+zk-gen = { package = "spl-token-confidential-transfer-proof-generation", version = "0.6" }
+# Proof-data and context-state TYPES for that family. Only the types: the verify
+# instructions are encoded by the harness itself, which keeps this crate's
+# `Address` from having to meet Anchor's `Pubkey` at a call site.
+zk-proof = { package = "solana-zk-elgamal-proof-interface", version = "0.1" }
+# JSON-RPC transport for the harness. NOT `solana-rpc-client`: that pulls
+# `solana-transaction-status-client-types`, which cannot be resolved alongside
+# this family, and transport has no bearing on what an instruction contains.
+serde_json = "1"
+base64 = "0.22"
 bytemuck = { version = "1", features = ["min_const_generics"] }
 # Independent recomputation of the lo/hi ciphertext recombination in the INV-22
 # tests, so the expected value does not come from the code under test.

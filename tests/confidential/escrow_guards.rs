@@ -64,6 +64,10 @@ fn prepare(
         &cash_account,
         &context,
         amount,
+        // Placeholder ciphertexts: every case here is refused long before
+        // Token-2022 would look at them.
+        [0u8; 36],
+        [0u8; 36],
     );
     d.env.send(&[ix], &signer, &[])
 }

@@ -26,6 +26,7 @@ use solana_message::{Message, VersionedMessage};
 use solana_signer::Signer;
 use solana_transaction::versioned::VersionedTransaction;
 
+pub mod chain;
 pub mod dvp;
 pub mod hook;
 pub mod rfq;
