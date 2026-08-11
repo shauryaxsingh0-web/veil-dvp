@@ -25,7 +25,7 @@ settlement; Phase 3 was proving INV-22 by attack. Both are done.
 
 A confidential delivery-versus-payment now executes end to end against the two
 real Veil programs on an isolated validator, with **no stand-ins anywhere**: no
-LiteSVM, no `m4-cpi-spike` passthrough, no `spl-token` CLI. All 11 claims hold.
+LiteSVM, no `m4-cpi-spike` passthrough, no `spl-token` CLI.
 
 ```bash
 bash scripts/run-m4-integrated-settlement.sh
