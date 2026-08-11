@@ -17,21 +17,34 @@ system for tokenized financial assets on Solana.
 **Educational devnet prototype for a Solana Hacker House London application.
 Deadline 2026-08-31. Unaudited. Mock assets only. Never mainnet.**
 
-**Current milestone: M4 — confidential settlement.** M0–M3 complete, and **M4
-Phase A (feasibility) is complete with a GO** (see `docs/ROADMAP.md` and
-`docs/M4_FEASIBILITY.md`). **118 workspace tests passing**, plus **17** in the
-out-of-workspace confidential-balance verifier. fmt and clippy clean across all
-four crates; `anchor build` emits zero warnings. Known gaps:
-`docs/LIMITATIONS.md`.
+**Current milestone: M4 — confidential settlement.** M0–M3 complete. Phase A
+(feasibility), Phase B (privacy model) and Phase C (implementation) are done, and
+**a real confidential settlement now executes end to end against a live
+validator**. **166 workspace tests passing**, plus **17** in the out-of-workspace
+confidential-balance verifier. fmt and clippy clean; `anchor build` emits zero
+warnings. Known gaps: `docs/LIMITATIONS.md`.
 
-Phase A proved, by measurement: the confidential balances **decrypt** and
-reconcile; proof contexts **survive** between preparation and settlement; the
-final transfer can be built **independently** of `spl-token`; replay is rejected
-both before and after context closure; the transfer works **by CPI with a
-program-signed PDA authority** (so `INV-14` needs no weakening); and a realistic
-Veil settlement **serializes** to 944 B legacy / 701 B v0+ALT against the 1,232 B
-cap. Phase B (privacy threat model) and Phase C (implementation) are **not
-started** — `settle_confidential` does not exist.
+Executed and measured, with no stand-ins — no LiteSVM, no CPI spike, no CLI
+(`scripts/run-m4-integrated-settlement.sh`, `artifacts/m4-integrated-settlement.json`):
+
+| Quantity | Value |
+|---|---|
+| `settle_confidential` | **977 B**, 21 accounts, 7 writable, **197,741 CU** |
+| `prepare_confidential_escrow` | 51,177 CU |
+| Proof-context rent, recovered | 10,996,800 lamports |
+
+The bond is delivered, the seller decrypts **exactly** the agreed price with
+their own key, the buyer decrypts the residual with theirs, the buyer cannot read
+the seller's balance, no delegate exists, the quote is `Settled` with no
+plaintext price anywhere, and a replay is rejected. 977 B is exactly what
+`tests/confidential/layout.rs` projected. 197,741 CU is **2,259 under** the
+200,000 default, so the explicit `SetComputeUnitLimit` is load-bearing.
+
+**Still open:** INV-22 is implemented and its happy path executes, but the
+underpayment attack has **not** been run against the real program, so INV-22 is
+*implemented, not enforced* (`docs/INV22_DESIGN.md` §6). The vault's confidential
+residual cannot yet be withdrawn — there is no PDA-signed
+`WithdrawConfidentialTokens` — so a settled confidential quote cannot be closed.
 
 ---
 
@@ -98,6 +111,13 @@ bash scripts/run-m4-context-replay.sh           # context survival + replay
 
 ```bash
 bash scripts/run-m4-cpi-spike.sh                # CPI + PDA-authority feasibility
+```
+
+Phase 2 — the whole thing, for real. Deploys both programs to an isolated
+validator and drives a complete confidential DvP through them:
+
+```bash
+bash scripts/run-m4-integrated-settlement.sh
 ```
 
 The confidential-balance verifier is **outside** the workspace and has its own
@@ -185,6 +205,10 @@ Escrow vaults, not delegates — see `docs/ARCHITECTURE.md` §5.
 | `anchor build` warns about LTO / dual crate types / undefined syscalls | **Not in this repo.** A fully clean SBF rebuild emits zero warnings — see `docs/ROADMAP.md` "Build-warning investigation". |
 | `spl-token-cli` derives confidential keys from the token-account address | **No.** It derives from the **`--owner` signer** with a **hardcoded empty public seed** — `derive_confidential_keys(&*owner_signer, b"")`, at `src/command.rs:4193,4866,4952,4994`. The SDK enforces no convention, so it must be read off the writing client. This wrongly-assumed seed cost two failed attempts. |
 | `solana-zk-sdk`'s `new_from_signer` is the current KDF | **No.** There was a migration. 4.0.0 used a non-standard `Truncate-128(SHA3-512(..))`; in 7.0.1 those are renamed `*_new_from_signer_legacy` and deprecated, and current derivation is **HKDF-SHA512** via `encryption::derivation::derive_confidential_keys`. Both the KDF *and* the seed had to be right. |
+| `solana-zk-sdk 4.0.0` can generate proofs the ZK program accepts | **No — and this is the big one.** The **Fiat–Shamir transcript changed** between 4.0.0 and 7.0.1: 4.0.0 does `Transcript::new(b"<label>")`, 7.0.1 does `Transcript::new(TRANSCRIPT_DOMAIN)` then `append_message(b"dom-sep", b"<label>")`. Different challenges, so a 4.0.0 proof is rejected with `SigmaProof(PubkeyValidity, AlgebraicRelation)`. Proof **generation** must use 7.0.1; the on-chain programs stay on 4.0.0 because they only *read* context accounts. `tests/` depends on both, the second renamed `zk`. |
+| The `ProofInstruction` discriminants moved too | **No.** They are variant-for-variant identical across `solana-zk-sdk 4.0.0` and `solana-zk-elgamal-proof-interface 0.1.3` (checked), and the encoding is just `[discriminator] ‖ bytes_of(proof_data)`. That is why `tests/src/bin/integrated.rs` can encode them by hand and keep the two families from meeting at a call site. |
+| `transfer_split_proof_data` gives you everything a transfer needs | **Not for INV-22.** It discards `transfer_amount_opening_lo/hi`, and the amount-binding proof needs the *combined* destination opening (`lo + hi·2^16`). Any real Veil client must build the three transfer proofs itself. `tests/src/bin/integrated.rs` does. |
+| An Anchor token account is ready for `Reallocate` + `ConfigureAccount` | Only via the **owner**. The cash vault's owner is the quote PDA, so those four Token-2022 instructions have to be program-signed CPIs — that is what `prepare_confidential_escrow` exists for. |
 | `cargo build-sbf` output loads on a 4.x validator | **No.** It defaults to `--arch v0`, and Agave 4.1.2 refuses it: *"Detected sbpf_version required by the executable which are not enabled"*. Needs `--arch v3` — and the 3.1.10 platform-tools have no `sbpfv3` target, so it needs the **4.1.2** toolchain. Applies to any future devnet deploy. |
 | An ATA is ready for `ConfigureAccount` | **No.** It is created at base size and `ConfigureAccount` returns `InvalidAccountData` until a `Reallocate` adds room for the confidential-transfer extension. The CLI does this silently as its first transaction. |
 | A proof context is consumed by the transfer that uses it | **No.** It is passed **read-only, non-signer**, and is byte-identical afterwards. Replay is stopped by the *source state* (`ConfidentialTransferBalanceMismatch`), not by context lifetime. |

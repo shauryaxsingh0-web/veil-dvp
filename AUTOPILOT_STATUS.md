@@ -20,164 +20,148 @@ valid work; that work was kept, not discarded.
 
 ## 2. Current phase
 
-**Phase 2 — real integrated confidential settlement.** In progress.
+**Phase 2 — real integrated confidential settlement. COMPLETE.**
 
-- Phase 1 (exact confidential payment binding): **COMPLETE**
-- Phase 2 step 1–3 (v3 build, canonical-keypair deploy, programs load and are
-  executable on an isolated validator): **COMPLETE** — `scripts/run-m4-deploy-check.sh`,
-  `artifacts/m4-deploy-check.json`
-- Phase 2 step 4+ (config init → registry → quote → settlement): **not started**
+A confidential delivery-versus-payment now executes end to end against the two
+real Veil programs on an isolated validator, with **no stand-ins anywhere**: no
+LiteSVM, no `m4-cpi-spike` passthrough, no `spl-token` CLI. All 11 claims hold.
+
+```bash
+bash scripts/run-m4-integrated-settlement.sh
+```
+
+Next up is **Phase 3 — the INV-22 attacks**, which is what turns INV-22 from
+*implemented* into *enforced*.
 
 ## 3. Current task
 
-Extend the harness from "programs deployed" to "settlement executed": Veil
-config init, eligibility registry + ELAM, approvals, mints, confidential quote,
-escrow, accept, vault configuration, four proof contexts, and the real
-`settle_confidential` call.
-
-### The open design decision for this step
-
-The harness needs BOTH Anchor instruction encoding for Veil (anchor-lang 1.1.2
-family, `solana-zk-sdk 4.0.0`) AND confidential key handling. `tools/m4-context-probe`
-lives outside the workspace on the `solana-zk-sdk 7.0.1` family and CANNOT
-import `veil-settlement` without a version conflict. Two viable routes:
-
-* **(a) harness inside the workspace** (`veil-tests`), which can import
-  `veil-settlement` directly for instruction encoding and use zk-sdk 4.0.0 for
-  the buyer's ElGamal keys. Requires Veil to configure the seller's confidential
-  account itself rather than via `spl-token` CLI, so no CLI-derived keys are
-  involved and no 7.0.1 dependency is needed. `tests/confidential/encoding_parity.rs`
-  already proves the 2.1.0 family encodes the confidential transfer identically
-  to the family devnet accepted, which is the main risk in this route.
-* **(b) split harness**: shell + `spl-token` CLI for setup, a workspace binary
-  for Veil instructions, and the existing probe for decryption.
-
-Route (a) is preferred: one crate, one dependency family, no CLI-derivation
-coupling. Its one unproven assumption is that 2.1.0 encodes `ConfigureAccount`,
-`Deposit` and `ApplyPendingBalance` compatibly — verify that first, the same way
-`encoding_parity.rs` verified `Transfer`.
+**Phase 3: execute the underpayment attacks against the real program** and
+observe them fail with balances unchanged. See §9.
 
 ## 4. Completed checkpoint commits
 
 | Commit | What landed |
 |---|---|
-| `3d63157` | Encoding parity pinned: workspace crate family encodes the confidential `Transfer` byte-identically to the family devnet accepted |
-| `1a1e075` | Privacy threat model + **split-authority model PROVEN** on a real validator |
-| `b549ffa` | `settle_confidential` implemented (compiles, in IDL) |
-| `310413d` | `create_quote_confidential`; blanket `ConfidentialNotImplemented` gate retired |
+| `3d63157` | Encoding parity for the confidential `Transfer` |
+| `1a1e075` | Privacy threat model + split-authority model PROVEN |
+| `b549ffa` | `settle_confidential` implemented (compiled only) |
+| `310413d` | `create_quote_confidential`; blanket gate retired |
 | `b9a26db` | INV-22 binding design, verified from pinned crate source |
 | `b6db861` | **Phase 1: INV-22 exact payment binding implemented** |
-| `901b367` | Corrected a stale status line; recorded re-measured sizes |
+| `901b367` | Corrected a stale status line; re-measured sizes |
 | `a9b24c7` | This autopilot control file |
-| *(pending)* | Phase 2 deploy check — real programs deploy and load as sbpf v3 |
+| `aff8891` | Phase 2: the real programs deploy and load as sbpf v3 |
+| `1706505` | Encoding parity for **all five** instructions Veil builds itself |
+| `9e67c49` | **Fix: `create_quote_confidential` never escrowed the bond** |
+| `342379d` | **`prepare_confidential_escrow`** — the missing link |
+| `6dd6a3c` | **Phase 2: a REAL confidential settlement executes end to end** |
 
 ## 5. Tests currently passing
 
-- **141** workspace tests, 0 failed binaries
-- **17** confidential balance-verifier tests (`cargo test --locked --manifest-path tools/m4-balance-verifier/Cargo.toml`)
-- 17 host-side INV-22 binding tests + 4 `confidential_binding` module unit tests (inside the 141)
+- **166** workspace tests, 0 failed (was 141 at the start of this phase)
+- **17** confidential balance-verifier tests
+  (`cargo test --locked --manifest-path tools/m4-balance-verifier/Cargo.toml`)
 - `anchor build`: 0 warnings, 0 errors
 - fmt + clippy (`-D warnings`) clean across workspace and all three tool crates
 
+New this phase: 5 encoding-parity tests (`confidential/encoding_parity.rs`),
+9 confidential-quote tests (`confidential/quote.rs`), 11 escrow-guard tests
+(`confidential/escrow_guards.rs`).
+
 ## 6. Exact measurements obtained
 
-**Measured on a real isolated validator** (`artifacts/`):
+**From the integrated run** (`artifacts/m4-integrated-settlement.json`):
 
-| Quantity | Value | Source |
-|---|---|---|
-| Confidential balances decrypted | 600.000000 → 474.750000 / 125.250000, supply 1000.000000 | `m4-run1/2-confidential.json` |
-| Bare confidential transfer | 538 B, 8 accounts, 3 writable, 14,708 CU | `m4-context-replay.json` |
-| Same via CPI, EOA authority | 574 B, 9 accounts, 19,410 CU | `m4-cpi-spike.json` |
-| Same via CPI, **PDA authority** | 606 B, 10 accounts, 19,418 CU | `m4-cpi-spike.json` |
-| Proof-context rent | 8,539,920 lamports funded and fully recovered | `m4-context-replay.json` |
-| Split-authority proof | 9/9 claims, incl. `0x4 OwnerMismatch` and `0x1a ElGamalPubkeyMismatch` | `m4-split-authority.json` |
+| Quantity | Value |
+|---|---|
+| `settle_confidential` | **977 B**, 21 accounts, 7 writable, **197,741 CU** |
+| `prepare_confidential_escrow` | 570 B, 11 accounts, **51,177 CU** |
+| `create_quote_confidential` (hooked) | 752 B, 15 accounts, 99,959 CU |
+| Range-proof context verification | 1,205 B, **200,000 CU** (must be its own tx) |
+| Proof-context rent recovered | 10,996,800 lamports |
 
-**Serialized projection with all four proof contexts** (measured serialization,
-projected CU — `tests/confidential/layout.rs`):
+Two things worth carrying forward:
 
-| Layout | Size | Accounts | Writable | Signers | Margin to 1,232 B |
-|---|---|---|---|---|---|
-| legacy | **977 B** | 21 | 7 | 1 | **255 B** |
-| v0 + ALT | **734 B** | 21 (9 in table) | 7 | 1 | **498 B** |
+1. **977 B is exactly what `tests/confidential/layout.rs` projected.** First time
+   that projection has been checked against reality.
+2. **197,741 CU is 2,259 under the 200,000 default.** The explicit
+   `SetComputeUnitLimit` is load-bearing, not precautionary.
 
-Superseded: the old 944 B / 701 B figures (three contexts) and the invalid
-"1232 − 538 = 694 B headroom".
-
-CU: `settle_public` measured **86,413–176,382** (a range, driven by
-`find_program_address` bump misses across six PDAs); + 19,418 confidential leg
-⇒ worst-case projection ≈ 196,000 against the 200,000 default. **An explicit
-`SetComputeUnitLimit` is mandatory.** The INV-22 curve-op cost is **not yet
-measured** — needs the validator.
+Earlier, still valid: split-authority proof 9/9 claims
+(`artifacts/m4-split-authority.json`); bare confidential transfer 538 B /
+14,708 CU; same by CPI with a PDA authority 606 B / 19,418 CU.
 
 ## 7. Known blockers
 
 **None.** No command is currently failing.
 
-Resolved since creation: the real Veil programs **do** deploy and load on an
-isolated validator as sbpf v3 under their canonical ids
-(`artifacts/m4-deploy-check.json`, 0 loader rejections). `solana program show`
-needs an explicit `--keypair`, or it looks for the user's default signer at
-`~/.config/solana/id.json` — which this project must never depend on or modify.
-
 Open gaps (not blockers):
-1. **INV-22 is implemented and host-validated, NOT enforced.** Enforcement
-   requires the underpayment attack to fail against the real program on a
-   validator with balances unchanged (Phase 3).
-2. **The seller's off-chain commitment verification flow does not exist.** The
-   commitment is under the *buyer's* vault ElGamal key, so the seller must
-   verify it before signing via an `(amount, opening)` reveal. Phase 2 item 10
-   depends on building this.
-3. `settle_confidential` and `create_quote_confidential` have **never executed**.
+
+1. **INV-22 is implemented and its happy path executes, but is NOT enforced.**
+   Enforcement requires the underpayment attack to fail against the real program
+   with balances unchanged. That is Phase 3, and the harness now makes it cheap.
+2. **The vault's confidential residual cannot be withdrawn.** There is no
+   PDA-signed `WithdrawConfidentialTokens`, so after a confidential settlement
+   the residual is stranded and `close_quote` cannot run (the token account will
+   not close with a non-zero confidential balance). Needs a new instruction.
+3. **`cancel_quote` / `reclaim_escrow` on a *prepared* confidential quote** are
+   untested and probably broken for the same reason — the cash vault's balance is
+   confidential, and those paths move a public `u64`.
+4. `apps/` is still untouched and out of scope.
 
 ## 8. Files currently being edited
 
-None — tree is clean.
+None — tree is clean apart from untracked `apps/`.
 
 ## 9. Next implementation action
 
-1. Extend `tests/confidential/encoding_parity.rs` to cover `configure_account`,
-   `deposit` and `apply_pending_balance`, confirming the workspace's
-   `spl-token-2022-interface 2.1.0` encodes them identically to the 3.0.0 family
-   already proven against devnet. Emit the golden vectors from
-   `tools/m4-context-probe --bin m4-golden-transfer` (extend it likewise).
-2. If parity holds, build the harness as **route (a)**: a workspace binary
-   `tests/src/bin/integrated.rs` plus `scripts/run-m4-integrated-settlement.sh`,
-   driving the deployed programs over JSON-RPC.
-3. Reuse `tools/m4-context-probe/src/bin/split_authority.rs` as the reference for
-   the confidential half — it already configures a PDA-owned vault with a
-   separate party's ElGamal key by CPI, deposits, applies, builds proof contexts
-   and transfers, all proven on a validator.
+**Phase 3 — prove INV-22 by attack.** Extend
+`tests/src/bin/integrated.rs` with a second quote used purely as a target, and
+run at least these, each asserting **balances unchanged**:
+
+1. **Underpayment.** Build the transfer proofs for an amount *below* the price,
+   and an amount-binding proof whose `first_ciphertext` encrypts that lesser
+   amount under the vault key. Expect `AmountBindingCommitmentMismatch` — the
+   binding proof no longer matches `quote.cash_commitment`.
+2. **Binding proof about a different transfer.** Supply the *correct* commitment
+   but pair it with a validity context from a different (smaller) transfer.
+   Expect `AmountBindingTransferMismatch` — this is the check that stops a proof
+   that is true but irrelevant.
+3. **Wrong destination key.** Binding proof built under a different
+   `second_pubkey`. Expect `AmountBindingDestinationKeyMismatch`.
+
+Note while writing these: `build_ciphertext_ciphertext_equality_proof_data`
+*refuses to build* when its inputs are inconsistent, so an attacker cannot simply
+lie to it — attack 1 has to change the commitment, and attack 2 has to reuse a
+context built for another transfer. That constraint is itself worth recording.
+
+Then: the residual-withdrawal instruction (gap 2), which is what makes the
+confidential lifecycle terminable.
 
 Three constraints that will otherwise cost a debugging cycle each:
 
-1. **Proof-context authority must be the BUYER, not the vault PDA.** With the
-   PDA the range-proof verification serialises to 1,237 B — five bytes over the
-   limit — because the PDA is an extra account while the buyer is already the
-   fee payer and deduplicates.
-2. **`quote.cash_commitment` is encrypted under the BUYER's vault ElGamal key**,
-   not the seller's. Forced by `CiphertextCiphertextEqualityProofData::new`
-   needing the secret for `first` and the opening for `second`; only the buyer
-   holds both.
-3. **Never build sbpf v3 into `target/deploy/`.** LiteSVM 0.10 rejects v3 and
-   the workspace suite drops from 141 passing to 14. Use
-   `--sbf-out-dir target/deploy-v3`, and note that flag mints *new* program
-   keypairs that do **not** match `declare_id!` — deploy with the canonical
-   `target/deploy/<program>-keypair.json`.
+1. **Proof generation must use `solana-zk-sdk 7.0.1`, never 4.0.0.** The
+   Fiat–Shamir transcript changed; a 4.0.0 proof is rejected outright. `tests/`
+   depends on both, the current one renamed `zk`. See `CLAUDE.md`.
+2. **Proof-context authority must be the BUYER, not the vault PDA.** With the PDA
+   the range-proof verification serialises to 1,237 B, five over the limit.
+3. **Never build sbpf v3 into `target/deploy/`.** LiteSVM 0.10 rejects v3 and the
+   workspace suite collapses. Use `--sbf-out-dir target/deploy-v3`, and deploy
+   with the canonical `target/deploy/<program>-keypair.json` — `--sbf-out-dir`
+   mints decoy keypairs that do not match `declare_id!`.
 
 ## 10. Next command to run
 
 ```bash
-bash scripts/run-m4-deploy-check.sh
+bash scripts/run-m4-integrated-settlement.sh
 ```
 
-That rebuilds the v3 artifacts, deploys both programs to a fresh isolated
-validator and asserts they load — the baseline the next step builds on. It
-passes today.
+That is the regression the Phase 3 attacks extend. It passes today.
 
 ## 11. Push and deployment status
 
-- **Nothing pushed.** The repository has **0 git remotes configured**; pushing
-  is impossible as it stands.
+- **Nothing pushed.** The repository has **0 git remotes configured**; pushing is
+  impossible as it stands.
 - **No public cluster deployment.** Every validator used is local, isolated, on
   its own ports and ledger, started and stopped by its own script. Token-2022 is
   *read* from devnet at genesis via `--clone-upgradeable-program`; no transaction

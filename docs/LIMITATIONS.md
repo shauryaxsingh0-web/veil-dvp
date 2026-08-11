@@ -3,9 +3,9 @@
 Honest inventory. Every entry here is a thing the code does **not** do, stated
 plainly rather than implied by omission.
 
-**Status as of 2026-08-11:** M0–M3 complete, M4 Phase A complete (feasibility
-only). 118 workspace tests plus 17 in the isolated confidential-balance
-verifier.
+**Status as of 2026-08-11:** M0–M3 complete. M4 Phases A, B and C complete, and
+a real confidential settlement executes end to end against a live validator.
+166 workspace tests plus 17 in the isolated confidential-balance verifier.
 
 ---
 
@@ -128,20 +128,42 @@ and after context closure, the transfer works **by CPI with a program-signed PDA
 authority** (so INV-14 needs no weakening), and a realistic Veil settlement has
 been **serialized** at 944 B legacy / 701 B v0-with-ALT against the 1,232 B cap.
 
-What remains open:
+### Those three Phase A gaps are now closed
 
-- **`settle_confidential` does not exist.** Every layout number is a projection
-  over measured components, not a measurement of Veil code.
-- **Custody of the vault's ElGamal and AES keys is unresolved.** A PDA has no
-  secret key and cannot derive confidential keys from a signature; the CPI spike
-  used a throwaway custodian keypair. This is a *confidentiality-key* custody
-  question, distinct from the *token* custody question INV-14 governs, and it is
-  the central Phase B design problem.
-- **The two legs have never run in one transaction.** They are measured
-  separately and added.
+- `settle_confidential` **exists and executes**: 977 B, 21 accounts, 197,741 CU,
+  measured on a validator (`artifacts/m4-integrated-settlement.json`). The 977 B
+  is exactly what `tests/confidential/layout.rs` projected.
+- **Key custody is resolved** by the split-authority model
+  (`docs/PRIVACY_MODEL.md` §2): the quote PDA is the token authority, the buyer
+  holds the vault's confidential keys, and `prepare_confidential_escrow` is where
+  that split is created. The program never holds secret material.
+- **Both legs have run in one transaction**, atomically, with the eligibility
+  hook firing on the bond leg.
 
-No privacy claim of any kind is made yet. The privacy threat model (Phase B) and
-implementation (Phase C) are deliberately not started.
+### What is still open on the confidential path
+
+- **INV-22 is implemented and its happy path executes, but it is NOT enforced.**
+  The underpayment attack has not been run against the real program. Until it
+  has, and has been observed to fail with balances unchanged, this document must
+  keep saying: **the confidential path does not demonstrably enforce exact
+  payment.** See `docs/INV22_DESIGN.md` §6.
+- **The vault's confidential residual cannot be withdrawn.** Veil has no
+  PDA-signed `WithdrawConfidentialTokens`, so after a confidential settlement the
+  residual sits in the vault, and `close_quote` cannot run — a Token-2022 account
+  will not close with a non-zero confidential balance. A confidential quote is
+  therefore **settleable but not terminable**.
+- **`cancel_quote` and `reclaim_escrow` are untested against a *prepared*
+  confidential vault**, and are expected to fail for the same reason: they move a
+  public `u64`, and after `Deposit` the public balance is zero.
+- **A buyer who loses their confidential keys cannot recover the vault balance.**
+  Unmitigated, by design rather than oversight — see `docs/PRIVACY_MODEL.md` §4.
+- **The compute margin is thin.** 197,741 CU against a 200,000 default leaves
+  2,259. An explicit `SetComputeUnitLimit` is **mandatory**, not advisory, and
+  anything added to `settle_confidential` must be re-measured.
+
+The privacy claim is exactly the one `docs/PRIVACY_MODEL.md` makes and no more:
+the **cash amount** is hidden, and §5 of that document lists everything that
+remains public.
 
 ## A correction worth remembering
 

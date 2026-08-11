@@ -1,12 +1,13 @@
 # INV-22 — Exact Confidential Payment Binding
 
-**Design note · 2026-08-11 · IMPLEMENTED AND HOST-VALIDATED (commit `b6db861`);
-NOT YET ENFORCED ON A VALIDATOR.**
+**Design note · 2026-08-11 · IMPLEMENTED (commit `b6db861`) and EXECUTED ON A
+VALIDATOR (commit `6dd6a3c`); STILL NOT ENFORCED — the attacks have not run.**
 
-The mechanism in §4 is implemented in `programs/veil-settlement/src/confidential_binding.rs`
-and covered by 17 host-side tests plus 4 module unit tests. It has **not** yet
-been exercised against the real integrated program on a validator, so INV-22
-remains *implemented*, not *enforced* — see §6.
+The mechanism in §4 is implemented in `programs/veil-settlement/src/confidential_binding.rs`,
+covered by 17 host-side tests plus 4 module unit tests, and since `6dd6a3c` it
+runs as part of a real confidential settlement on a validator. What has *not*
+happened is the adversarial half: no underpayment attempt has been made and
+rejected. INV-22 is therefore *implemented and exercised*, not *enforced* — §6.
 
 This document exists because the mechanism below was worked out from pinned
 crate source, and re-deriving it is the expensive part. Every structure, field
@@ -103,9 +104,47 @@ orders handles `source, destination, auditor`, matching the pubkey order
 
 ## 6. Status
 
-**Reserved, not enforced.** `INV-22` must not be marked enforced until the
-underpayment and overpayment attacks have been executed against the real
-integrated program and observed to fail with balances unchanged.
+**Implemented, executed, NOT YET ENFORCED.**
+
+Since 2026-08-11 the mechanism in §4 runs on a real validator as part of a
+complete confidential settlement (`scripts/run-m4-integrated-settlement.sh`,
+`artifacts/m4-integrated-settlement.json`). The fourth proof context is built,
+verified by the ZK ElGamal Proof program, read by `settle_confidential`, and the
+settlement it authorises delivers **exactly** the committed amount — the seller
+decrypts 95,000.000000 with their own key, which is the price the quote
+committed to and never wrote down.
+
+That is the happy path. `INV-22` must still not be marked enforced, because
+**the attacks have not been run**: a mechanism that accepts the honest case is
+not yet shown to reject the dishonest one. Enforcement requires all three of
+
+1. underpayment — a binding proof whose `first_ciphertext` commits to less than
+   `quote.cash_commitment` → expect `AmountBindingCommitmentMismatch`;
+2. a binding proof about a **different** transfer → expect
+   `AmountBindingTransferMismatch`;
+3. a binding proof under the wrong destination key → expect
+   `AmountBindingDestinationKeyMismatch`;
+
+executed against the real integrated program and observed to fail **with
+balances unchanged**.
 
 Until then `docs/LIMITATIONS.md` must continue to state plainly that the
-confidential path does not enforce exact payment.
+confidential path does not demonstrably enforce exact payment.
+
+### A constraint discovered while building the honest path
+
+`build_ciphertext_ciphertext_equality_proof_data` **refuses to build** when its
+inputs are inconsistent: it checks that `first_ciphertext` decrypts to `amount`
+under `first_keypair`, and that `second_ciphertext == second_pubkey.encrypt_with(amount, second_opening)`.
+So an attacker cannot simply lie to the prover. Attack 1 has to change the
+commitment it proves about, and attack 2 has to reuse a context built for another
+transfer. Both are still real attacks — this only shapes how they must be
+written.
+
+### The off-chain reveal now exists
+
+§3 called the `(amount, opening)` reveal a new protocol requirement. It is
+implemented and executed in `tests/src/bin/integrated.rs`: the seller recomputes
+the commitment from the buyer's disclosed amount and opening before signing, and
+the harness also asserts that a *different* amount fails to reproduce it — so the
+check is not vacuous.
