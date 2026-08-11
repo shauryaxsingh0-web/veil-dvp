@@ -142,11 +142,10 @@ been **serialized** at 944 B legacy / 701 B v0-with-ALT against the 1,232 B cap.
 
 ### What is still open on the confidential path
 
-- **INV-22 is implemented and its happy path executes, but it is NOT enforced.**
-  The underpayment attack has not been run against the real program. Until it
-  has, and has been observed to fail with balances unchanged, this document must
-  keep saying: **the confidential path does not demonstrably enforce exact
-  payment.** See `docs/INV22_DESIGN.md` §6.
+- ~~INV-22 is not enforced.~~ **Closed 2026-08-11.** Three underpayment attacks
+  were executed against the real deployed program and rejected with balances
+  unchanged, each naming its own binding failure. The confidential path **does**
+  enforce exact payment. See `docs/INV22_DESIGN.md` §6.
 - **The vault's confidential residual cannot be withdrawn.** Veil has no
   PDA-signed `WithdrawConfidentialTokens`, so after a confidential settlement the
   residual sits in the vault, and `close_quote` cannot run — a Token-2022 account
@@ -157,9 +156,13 @@ been **serialized** at 944 B legacy / 701 B v0-with-ALT against the 1,232 B cap.
   public `u64`, and after `Deposit` the public balance is zero.
 - **A buyer who loses their confidential keys cannot recover the vault balance.**
   Unmitigated, by design rather than oversight — see `docs/PRIVACY_MODEL.md` §4.
-- **The compute margin is thin.** 197,741 CU against a 200,000 default leaves
-  2,259. An explicit `SetComputeUnitLimit` is **mandatory**, not advisory, and
-  anything added to `settle_confidential` must be re-measured.
+- **The compute margin is thin, and it is a range.** Two runs of identical code
+  measured `settle_confidential` at **116,741 CU** and **197,741 CU** — the same
+  `find_program_address` bump-miss spread that gives `settle_public` its
+  86,413–176,382 range. Worst observed leaves **2,259 CU** against the 200,000
+  default, so an explicit `SetComputeUnitLimit` is **mandatory**, not advisory,
+  and anything added to `settle_confidential` must be re-measured rather than
+  reasoned about.
 
 The privacy claim is exactly the one `docs/PRIVACY_MODEL.md` makes and no more:
 the **cash amount** is hidden, and §5 of that document lists everything that

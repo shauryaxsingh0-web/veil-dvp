@@ -1,13 +1,12 @@
 # INV-22 — Exact Confidential Payment Binding
 
-**Design note · 2026-08-11 · IMPLEMENTED (commit `b6db861`) and EXECUTED ON A
-VALIDATOR (commit `6dd6a3c`); STILL NOT ENFORCED — the attacks have not run.**
+**Design note · 2026-08-11 · ENFORCED (commit `0b19e1d`).**
 
 The mechanism in §4 is implemented in `programs/veil-settlement/src/confidential_binding.rs`,
-covered by 17 host-side tests plus 4 module unit tests, and since `6dd6a3c` it
-runs as part of a real confidential settlement on a validator. What has *not*
-happened is the adversarial half: no underpayment attempt has been made and
-rejected. INV-22 is therefore *implemented and exercised*, not *enforced* — §6.
+covered by 17 host-side tests plus 4 module unit tests, executes as part of a
+real confidential settlement on a validator (`6dd6a3c`), and **refuses three
+distinct underpayment attacks against the real deployed program with balances
+unchanged** (`0b19e1d`). See §6 for exactly what was executed.
 
 This document exists because the mechanism below was worked out from pinned
 crate source, and re-deriving it is the expensive part. Every structure, field
@@ -99,37 +98,46 @@ orders handles `source, destination, auditor`, matching the pubkey order
   superseded.
 - One extra proof-context creation transaction (225 B account; rent ≈ 2.6 M
   lamports, recovered on close).
-- Curve work on chain: 2 `multiply_ristretto` + 2 `add_ristretto`. Needs
-  measuring against the ~196,000 CU worst-case projection.
+- Curve work on chain: 2 `multiply_ristretto` + 2 `add_ristretto`. **Measured**
+  as part of the whole instruction: `settle_confidential` consumed
+  **116,741–197,741 CU** across two runs of identical code. The spread is the
+  `find_program_address` bump-miss effect already documented for `settle_public`,
+  not INV-22 variance. Worst observed is 2,259 under the 200,000 default, so an
+  explicit `SetComputeUnitLimit` is mandatory.
 
 ## 6. Status
 
-**Implemented, executed, NOT YET ENFORCED.**
+**ENFORCED**, on the strength of executed attacks rather than of the code
+reading correctly.
 
-Since 2026-08-11 the mechanism in §4 runs on a real validator as part of a
-complete confidential settlement (`scripts/run-m4-integrated-settlement.sh`,
-`artifacts/m4-integrated-settlement.json`). The fourth proof context is built,
+The happy path runs (`scripts/run-m4-integrated-settlement.sh`,
+`artifacts/m4-integrated-settlement.json`): the fourth proof context is built,
 verified by the ZK ElGamal Proof program, read by `settle_confidential`, and the
 settlement it authorises delivers **exactly** the committed amount — the seller
 decrypts 95,000.000000 with their own key, which is the price the quote
 committed to and never wrote down.
 
-That is the happy path. `INV-22` must still not be marked enforced, because
-**the attacks have not been run**: a mechanism that accepts the honest case is
-not yet shown to reject the dishonest one. Enforcement requires all three of
+And the adversarial half now runs too, **against the same live quote**, before
+that settlement — so the quote that refuses the underpayment is provably the one
+that then accepts the correct payment:
 
-1. underpayment — a binding proof whose `first_ciphertext` commits to less than
-   `quote.cash_commitment` → expect `AmountBindingCommitmentMismatch`;
-2. a binding proof about a **different** transfer → expect
-   `AmountBindingTransferMismatch`;
-3. a binding proof under the wrong destination key → expect
-   `AmountBindingDestinationKeyMismatch`;
+| # | Attack | Result |
+|---|---|---|
+| 1 | A coherent transfer of 90,000 instead of 95,000, with its own equality, validity and range proofs and a binding proof that genuinely proves what it claims | rejected, `AmountBindingCommitmentMismatch` |
+| 2 | The **honest** binding proof — truly about the agreed price — paired with the cheaper transfer | rejected, `AmountBindingTransferMismatch` |
+| 3 | Correct commitment and price, binding proof stated under a third party's ElGamal key | rejected, `AmountBindingDestinationKeyMismatch` |
 
-executed against the real integrated program and observed to fail **with
-balances unchanged**.
+Each rejection names its own failure, and balances and ciphertexts are
+byte-identical afterwards.
 
-Until then `docs/LIMITATIONS.md` must continue to state plainly that the
-confidential path does not demonstrably enforce exact payment.
+Attack 1 is the one that matters: every individual proof verifies, and the ZK
+program accepts all four contexts. Nothing cryptographic is wrong with the
+attacker's submission. It is the quote's immutable commitment — inside the terms
+hash since creation (INV-03) — that refuses it.
+
+Attack 2 earns its place separately: a proof can be *true and irrelevant*. That
+is exactly the failure step 7 of §4 exists to catch, and without it the binding
+would be decoration.
 
 ### A constraint discovered while building the honest path
 

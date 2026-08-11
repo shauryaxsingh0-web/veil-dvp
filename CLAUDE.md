@@ -29,22 +29,33 @@ Executed and measured, with no stand-ins — no LiteSVM, no CPI spike, no CLI
 
 | Quantity | Value |
 |---|---|
-| `settle_confidential` | **977 B**, 21 accounts, 7 writable, **197,741 CU** |
-| `prepare_confidential_escrow` | 51,177 CU |
+| `settle_confidential` | **977 B**, 21 accounts, 7 writable, **116,741–197,741 CU** |
+| `prepare_confidential_escrow` | 48,177–51,177 CU |
 | Proof-context rent, recovered | 10,996,800 lamports |
 
-The bond is delivered, the seller decrypts **exactly** the agreed price with
-their own key, the buyer decrypts the residual with theirs, the buyer cannot read
-the seller's balance, no delegate exists, the quote is `Settled` with no
-plaintext price anywhere, and a replay is rejected. 977 B is exactly what
-`tests/confidential/layout.rs` projected. 197,741 CU is **2,259 under** the
-200,000 default, so the explicit `SetComputeUnitLimit` is load-bearing.
+The CU figures are **ranges over runs of identical code** — the
+`find_program_address` bump-miss effect, same as `settle_public`. Never quote the
+low end.
 
-**Still open:** INV-22 is implemented and its happy path executes, but the
-underpayment attack has **not** been run against the real program, so INV-22 is
-*implemented, not enforced* (`docs/INV22_DESIGN.md` §6). The vault's confidential
-residual cannot yet be withdrawn — there is no PDA-signed
-`WithdrawConfidentialTokens` — so a settled confidential quote cannot be closed.
+14/14 claims hold. The bond is delivered, the seller decrypts **exactly** the
+agreed price with their own key, the buyer decrypts the residual with theirs, the
+buyer cannot read the seller's balance, no delegate exists, the quote is
+`Settled` with no plaintext price anywhere, a replay is rejected, and three
+underpayment attacks are refused. 977 B is exactly what
+`tests/confidential/layout.rs` projected. The worst-case 197,741 CU is **2,259
+under** the 200,000 default, so the explicit `SetComputeUnitLimit` is
+load-bearing.
+
+**INV-22 is ENFORCED.** Three underpayment attacks run against the real deployed
+program on the same live quote that then settles correctly, and all three are
+rejected with balances unchanged, each naming its own binding failure
+(`docs/INV22_DESIGN.md` §6).
+
+**Still open:** the vault's confidential residual cannot be withdrawn — there is
+no PDA-signed `WithdrawConfidentialTokens` — so a settled confidential quote is
+**settleable but not terminable**. `cancel_quote` and `reclaim_escrow` are
+untested against a prepared confidential vault and expected to fail for the same
+reason.
 
 ---
 
