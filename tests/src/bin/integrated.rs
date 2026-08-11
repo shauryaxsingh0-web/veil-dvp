@@ -153,6 +153,11 @@ const ENVELOPE: u64 = 120_000 * 1_000_000;
 /// What the vault must still hold, confidentially, after settling.
 const RESIDUAL: u64 = ENVELOPE - PRICE;
 
+/// The INV-22 attack amount: 5,000 mock dollars short of the agreed price.
+/// Comfortably inside the envelope, so nothing but the amount binding stands
+/// between the buyer and a bond they underpaid for.
+const UNDERPAY: u64 = PRICE - 5_000 * 1_000_000;
+
 const QUOTE_ID: [u8; 32] = [0x4Du8; 32];
 const TTL_SECONDS: i64 = 3_600;
 const SOL: u64 = 1_000_000_000;
@@ -952,8 +957,6 @@ fn main() {
         "settle:ctx:amount_binding",
     );
 
-    // ================================================================== 6 ==
-    println!("\n== 6. settle_confidential — both legs, one instruction ==");
     let contexts = ProofContexts {
         equality: eq_kp.pubkey(),
         validity: val_kp.pubkey(),
@@ -983,6 +986,197 @@ fn main() {
         ]
     };
 
+    // ================================================================== 6 ==
+    //
+    // INV-22, adversarially. These run BEFORE the honest settlement, against the
+    // same live quote — so the quote that rejects an underpayment is provably the
+    // same one that then accepts the correct payment. A mechanism that accepts
+    // the honest case is not evidence until it has refused the dishonest one.
+    println!("\n== 6. NEGATIVE — INV-22: the buyer tries to underpay ==");
+
+    let underpay_state = read_ct(&chain, &cash_vault).unwrap_or_else(|| fatal("vault"));
+    let underpay = build_transfer_proofs(
+        &underpay_state.available,
+        ENVELOPE,
+        UNDERPAY,
+        &vault_elgamal,
+        seller_elgamal.pubkey(),
+    );
+
+    // The prover will not lie for the attacker: `build_ciphertext_ciphertext_
+    // equality_proof_data` checks that `first_ciphertext` decrypts to `amount`.
+    // So the attacker cannot keep the quote's commitment and claim a smaller
+    // amount — they must commit to the smaller amount instead, which is exactly
+    // what Veil's `first_ciphertext == quote.cash_commitment` check catches.
+    let underpay_commitment = vault_elgamal.pubkey().encrypt(UNDERPAY);
+    let underpay_binding = build_ciphertext_ciphertext_equality_proof_data(
+        &vault_elgamal,
+        seller_elgamal.pubkey(),
+        &underpay_commitment,
+        &underpay.destination_ciphertext,
+        &underpay.destination_opening,
+        UNDERPAY,
+    )
+    .unwrap_or_else(|_| fatal("underpay binding proof"));
+
+    let atk_eq = Keypair::new();
+    let atk_val = Keypair::new();
+    let atk_range = Keypair::new();
+    let atk_bind = Keypair::new();
+    make_context::<CiphertextCommitmentEqualityProofData>(
+        &mut chain,
+        &buyer,
+        &atk_eq,
+        &buyer.pubkey(),
+        size_of::<ProofContextState<CiphertextCommitmentEqualityProofContext>>(),
+        IX_VERIFY_CIPHERTEXT_COMMITMENT_EQUALITY,
+        &underpay.equality,
+        "attack:ctx:equality",
+    );
+    make_context::<BatchedGroupedCiphertext3HandlesValidityProofData>(
+        &mut chain,
+        &buyer,
+        &atk_val,
+        &buyer.pubkey(),
+        size_of::<ProofContextState<BatchedGroupedCiphertext3HandlesValidityProofContext>>(),
+        IX_VERIFY_BATCHED_GROUPED_CIPHERTEXT_3_HANDLES_VALIDITY,
+        &underpay.validity,
+        "attack:ctx:validity",
+    );
+    make_context::<BatchedRangeProofU128Data>(
+        &mut chain,
+        &buyer,
+        &atk_range,
+        &buyer.pubkey(),
+        size_of::<ProofContextState<BatchedRangeProofContext>>(),
+        IX_VERIFY_BATCHED_RANGE_PROOF_U128,
+        &underpay.range,
+        "attack:ctx:range",
+    );
+    make_context::<CiphertextCiphertextEqualityProofData>(
+        &mut chain,
+        &buyer,
+        &atk_bind,
+        &buyer.pubkey(),
+        size_of::<ProofContextState<CiphertextCiphertextEqualityProofContext>>(),
+        IX_VERIFY_CIPHERTEXT_CIPHERTEXT_EQUALITY,
+        &underpay_binding,
+        "attack:ctx:amount_binding",
+    );
+
+    // A third-party key, for the wrong-destination attack.
+    let outsider_elgamal = ElGamalKeypair::new_rand();
+    let outsider_opening = PedersenOpening::new_rand();
+    let outsider_ciphertext = outsider_elgamal
+        .pubkey()
+        .encrypt_with(PRICE, &outsider_opening);
+    let wrong_dest_binding = build_ciphertext_ciphertext_equality_proof_data(
+        &vault_elgamal,
+        outsider_elgamal.pubkey(),
+        &cash_commitment_ct,
+        &outsider_ciphertext,
+        &outsider_opening,
+        PRICE,
+    )
+    .unwrap_or_else(|_| fatal("wrong-destination binding proof"));
+    let atk_wrong_dest = Keypair::new();
+    make_context::<CiphertextCiphertextEqualityProofData>(
+        &mut chain,
+        &buyer,
+        &atk_wrong_dest,
+        &buyer.pubkey(),
+        size_of::<ProofContextState<CiphertextCiphertextEqualityProofContext>>(),
+        IX_VERIFY_CIPHERTEXT_CIPHERTEXT_EQUALITY,
+        &wrong_dest_binding,
+        "attack:ctx:wrong_destination",
+    );
+
+    let underpay_args = veil_settlement::instructions::ConfidentialTransferArgs {
+        new_source_decryptable_available_balance: vault_aes.encrypt(ENVELOPE - UNDERPAY).to_bytes(),
+        transfer_amount_auditor_ciphertext_lo: underpay.auditor_lo,
+        transfer_amount_auditor_ciphertext_hi: underpay.auditor_hi,
+    };
+
+    // Everything that must not move while these run.
+    let before_attacks = (
+        public_balance(&chain, &buyer_bond).unwrap_or(0),
+        public_balance(&chain, &bond_vault).unwrap_or(0),
+        read_ct(&chain, &cash_vault).map(|v| v.decryptable.to_bytes()),
+        read_ct(&chain, &seller_cash).map(|v| v.decryptable.to_bytes()),
+    );
+
+    let attacks: [(&str, ProofContexts, &str, &str); 3] = [
+        (
+            // A fully coherent cheaper transfer, with a binding proof to match.
+            // Every individual proof verifies; the quote is what refuses.
+            "NEGATIVE:INV22:underpayment",
+            ProofContexts {
+                equality: atk_eq.pubkey(),
+                validity: atk_val.pubkey(),
+                range: atk_range.pubkey(),
+                amount_equality: atk_bind.pubkey(),
+            },
+            "AmountBindingCommitmentMismatch",
+            "the binding no longer commits to the agreed price",
+        ),
+        (
+            // The HONEST binding proof — genuinely about the agreed price —
+            // paired with the cheaper transfer. True, and irrelevant.
+            "NEGATIVE:INV22:binding_for_another_transfer",
+            ProofContexts {
+                equality: atk_eq.pubkey(),
+                validity: atk_val.pubkey(),
+                range: atk_range.pubkey(),
+                amount_equality: bind_kp.pubkey(),
+            },
+            "AmountBindingTransferMismatch",
+            "the proof is about a transfer that is not this one",
+        ),
+        (
+            // Right price, right commitment, wrong recipient key.
+            "NEGATIVE:INV22:wrong_destination_key",
+            ProofContexts {
+                equality: atk_eq.pubkey(),
+                validity: atk_val.pubkey(),
+                range: atk_range.pubkey(),
+                amount_equality: atk_wrong_dest.pubkey(),
+            },
+            "AmountBindingDestinationKeyMismatch",
+            "the payee proven about is not the payee being paid",
+        ),
+    ];
+
+    let mut attacks_rejected = true;
+    let mut attacks_named_correctly = true;
+    for (label, ctxs, expected_error, why) in attacks {
+        let s = chain.send(label, &settle(ctxs, underpay_args.clone()), &[&buyer]);
+        let rejected = !s.ok();
+        let named = s.logs.iter().any(|l| l.contains(expected_error))
+            || s.error_summary().contains(expected_error);
+        attacks_rejected &= rejected;
+        attacks_named_correctly &= named;
+        println!(
+            "   {:<32} {} — {why}",
+            expected_error,
+            match (rejected, named) {
+                (true, true) => "REJECTED, correctly named".to_string(),
+                (true, false) => format!("rejected, but as: {}", s.error_summary()),
+                (false, _) => "ACCEPTED (INV-22 BROKEN)".to_string(),
+            }
+        );
+    }
+
+    let after_attacks = (
+        public_balance(&chain, &buyer_bond).unwrap_or(0),
+        public_balance(&chain, &bond_vault).unwrap_or(0),
+        read_ct(&chain, &cash_vault).map(|v| v.decryptable.to_bytes()),
+        read_ct(&chain, &seller_cash).map(|v| v.decryptable.to_bytes()),
+    );
+    let attacks_moved_nothing = before_attacks == after_attacks;
+    println!("   balances and ciphertexts unchanged by every attack: {attacks_moved_nothing}");
+
+    // ================================================================== 7 ==
+    println!("\n== 7. settle_confidential — both legs, one instruction ==");
     let settled = chain.send(
         "settle:confidential",
         &settle(contexts, args.clone()),
@@ -1000,8 +1194,8 @@ fn main() {
     let settle_size = settled.size;
     let settle_cu = settled.compute_units;
 
-    // ================================================================== 7 ==
-    println!("\n== 7. read back — did both legs actually land? ==");
+    // ================================================================== 8 ==
+    println!("\n== 8. read back — did both legs actually land? ==");
     let buyer_bond_after = public_balance(&chain, &buyer_bond).unwrap_or(0);
     let seller_bond_after = public_balance(&chain, &seller_bond).unwrap_or(0);
     let bond_vault_after = public_balance(&chain, &bond_vault).unwrap_or(0);
@@ -1058,8 +1252,8 @@ fn main() {
     };
     println!("   quote status is Settled      : {quote_settled}");
 
-    // ================================================================== 8 ==
-    println!("\n== 8. NEGATIVE — the same settlement must not run twice ==");
+    // ================================================================== 9 ==
+    println!("\n== 9. NEGATIVE — the same settlement must not run twice ==");
     let replay = chain.send("NEGATIVE:replay", &settle(contexts, args), &[&buyer]);
     let replay_rejected = !replay.ok();
     println!(
@@ -1071,8 +1265,8 @@ fn main() {
         }
     );
 
-    // ================================================================== 9 ==
-    println!("\n== 9. close the contexts and reclaim their rent ==");
+    // ================================================================= 10 ==
+    println!("\n== 10. close the contexts and reclaim their rent ==");
     let mut rent_recovered = 0u64;
     for (label, kp) in [
         ("equality", &eq_kp),
@@ -1095,6 +1289,9 @@ fn main() {
         && wrong_amount_rejected
         && bond_escrowed
         && escrow_prepared
+        && attacks_rejected
+        && attacks_named_correctly
+        && attacks_moved_nothing
         && bond_delivered
         && cash_paid
         && residual_correct
@@ -1104,13 +1301,25 @@ fn main() {
         && replay_rejected;
 
     println!("\n== verdict ==");
-    let claims: [(&str, bool); 11] = [
+    let claims: [(&str, bool); 14] = [
         ("off-chain commitment reveal verifies", reveal_verified),
         ("a wrong amount fails that reveal", wrong_amount_rejected),
         ("the bond is escrowed at quote time", bond_escrowed),
         (
             "the PDA vault is confidential, keyed to the buyer",
             escrow_prepared,
+        ),
+        (
+            "INV-22: every underpayment attack is rejected",
+            attacks_rejected,
+        ),
+        (
+            "INV-22: each rejection names the right binding failure",
+            attacks_named_correctly,
+        ),
+        (
+            "INV-22: the attacks moved nothing at all",
+            attacks_moved_nothing,
         ),
         ("the bond was delivered to the buyer", bond_delivered),
         ("the seller received exactly the agreed price", cash_paid),
@@ -1158,13 +1367,17 @@ fn main() {
          \"programs\":{{\"veil_settlement\":{},\"eligibility_hook\":{}}},\
          \"cluster\":\"isolated local validator\",\"public_cluster_deployment\":false,\
          \"trade\":{{\"bond_amount\":{QUOTE_BONDS},\"escrow_envelope\":{ENVELOPE},\
-         \"price\":{PRICE},\"residual\":{RESIDUAL},\"price_is_public_on_chain\":false}},\
+         \"price\":{PRICE},\"residual\":{RESIDUAL},\"price_is_public_on_chain\":false,\
+         \"inv22_attack_amount\":{UNDERPAY}}},\
          \"accounts\":{{\"quote\":{},\"bond_vault\":{},\"cash_vault\":{},\
          \"seller_cash\":{},\"buyer_bond\":{}}},\
          \"findings\":{{\"offchain_reveal_verifies\":{reveal_verified},\
          \"wrong_amount_fails_reveal\":{wrong_amount_rejected},\
          \"bond_escrowed_at_quote_time\":{bond_escrowed},\
          \"pda_vault_confidential_and_buyer_keyed\":{escrow_prepared},\
+         \"inv22_attacks_rejected\":{attacks_rejected},\
+         \"inv22_rejections_correctly_named\":{attacks_named_correctly},\
+         \"inv22_attacks_moved_nothing\":{attacks_moved_nothing},\
          \"bond_delivered\":{bond_delivered},\"exact_price_received\":{cash_paid},\
          \"residual_correct\":{residual_correct},\
          \"destination_unreadable_by_buyer\":{destination_private},\
