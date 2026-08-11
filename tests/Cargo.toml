@@ -116,3 +116,7 @@ path = "confidential/encoding_parity.rs"
 [[test]]
 name = "confidential_binding"
 path = "confidential/binding.rs"
+
+[[test]]
+name = "confidential_quote"
+path = "confidential/quote.rs"

@@ -322,6 +322,33 @@ pub fn handle_create_quote_confidential<'info>(
         quote_bump,
     );
 
+    // ---- Fund the escrow -------------------------------------------------
+    //
+    // Byte-for-byte the same escrow step as the public path, and for the same
+    // reason. The bond leg of a confidential quote is entirely public — see
+    // `docs/PRIVACY_MODEL.md` §5, only the *cash* amount is hidden — so nothing
+    // about confidentiality changes what has to happen to the bond.
+    //
+    // Omitting it would leave `bond_vault` created but empty, and a quote whose
+    // delivery leg is a promise rather than an escrow: the buyer could not
+    // verify the asset was there before accepting, and `settle_confidential`
+    // would fail its `VaultUnderfunded` guard at the very last step, after the
+    // buyer had funded the cash side and paid for four proof contexts.
+    crate::token_cpi::transfer_checked_with_hook(
+        &ctx.accounts.token_program.to_account_info(),
+        &ctx.accounts.seller_bond_account.to_account_info(),
+        &ctx.accounts.bond_mint.to_account_info(),
+        &ctx.accounts.bond_vault.to_account_info(),
+        &ctx.accounts.seller.to_account_info(),
+        bond_amount,
+        ctx.accounts.bond_mint.decimals,
+        ctx.remaining_accounts,
+        &[],
+    )?;
+
+    let config = &mut ctx.accounts.config;
+    config.quotes_created = math::add(config.quotes_created, 1)?; // INV-10
+
     emit!(QuoteCreated {
         quote: quote_key,
         quote_id,

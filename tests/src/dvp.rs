@@ -39,6 +39,16 @@ pub const BUYER_CASH: u64 = 100_000 * 1_000_000;
 pub const QUOTE_BONDS: u64 = 100;
 pub const QUOTE_CASH: u64 = 95_000 * 1_000_000;
 
+/// Stand-in for the buyer's ElGamal commitment to the cash amount.
+///
+/// A real commitment is produced by the buyer's client from their vault ElGamal
+/// key (see `docs/INV22_DESIGN.md`); `create_quote_confidential` only requires
+/// it to be non-zero, and nothing in LiteSVM interprets it, so a fixed
+/// recognisable pattern keeps these tests about the quote lifecycle rather than
+/// about cryptography. The parts that *do* interpret it are tested against a
+/// real validator.
+pub const DEMO_CASH_COMMITMENT: [u8; 64] = [0x5Au8; 64];
+
 /// One hour, comfortably inside the protocol's TTL bounds.
 pub const DEFAULT_TTL: i64 = 3_600;
 
@@ -475,6 +485,71 @@ impl Dvp {
         self.env.send(&[ix], &seller, &[])
     }
 
+    /// Create a **confidential-cash** quote on the standard demo terms.
+    pub fn create_quote_confidential(&mut self, quote_id: [u8; 32]) -> TxResult {
+        let expiry = self.env.now() + DEFAULT_TTL;
+        self.create_quote_confidential_with(
+            quote_id,
+            self.buyer.pubkey(),
+            QUOTE_BONDS,
+            DEMO_CASH_COMMITMENT,
+            expiry,
+        )
+    }
+
+    pub fn create_quote_confidential_with(
+        &mut self,
+        quote_id: [u8; 32],
+        buyer: Pubkey,
+        bond_amount: u64,
+        cash_commitment: [u8; 64],
+        expiry: i64,
+    ) -> TxResult {
+        let ix = create_quote_confidential_ix(
+            &self.seller.pubkey(),
+            &self.bond_mint,
+            &self.cash_mint,
+            &self.seller_bond,
+            quote_id,
+            buyer,
+            bond_amount,
+            cash_commitment,
+            expiry,
+            self.bond_extras(
+                &self.seller.pubkey(),
+                &quote_pda(&self.seller.pubkey(), &quote_id),
+            ),
+        );
+        let seller = self.seller.insecure_clone();
+        self.env.send(&[ix], &seller, &[])
+    }
+
+    /// The terms hash for a confidential quote, recomputed independently of the
+    /// program's own stored value.
+    pub fn confidential_terms_hash(
+        &self,
+        quote_id: &[u8; 32],
+        expiry: i64,
+        cash_commitment: &[u8; 64],
+    ) -> [u8; 32] {
+        use veil_settlement::state::{compute_terms_hash, TermsInput};
+        compute_terms_hash(&TermsInput {
+            program_id: &veil_settlement::ID,
+            cluster_domain: &TEST_CLUSTER_DOMAIN,
+            quote_id,
+            seller: &self.seller.pubkey(),
+            buyer: &self.buyer.pubkey(),
+            bond_mint: &self.bond_mint,
+            cash_mint: &self.cash_mint,
+            bond_amount: QUOTE_BONDS,
+            // Zero: a confidential quote carries no plaintext amount at all.
+            cash_amount: 0,
+            cash_commitment,
+            expiry,
+            settlement_mode: SettlementMode::ConfidentialCash,
+        })
+    }
+
     pub fn accept_quote(&mut self, quote_id: [u8; 32]) -> TxResult {
         let ix = accept_quote_ix(
             &self.buyer.pubkey(),
@@ -574,6 +649,52 @@ pub fn create_quote_ix(
             cash_amount,
             expiry,
             settlement_mode: SettlementMode::Public,
+        }
+        .data(),
+        veil_settlement::accounts::CreateQuote {
+            seller: *seller,
+            config: config_pda(),
+            bond_mint: *bond_mint,
+            cash_mint: *cash_mint,
+            quote,
+            seller_bond_account: *seller_bond_account,
+            bond_vault: vault_pda(&quote, bond_mint),
+            token_program: token_2022_id(),
+            system_program: system_program::ID,
+        }
+        .to_account_metas(None)
+        .into_iter()
+        .chain(extras)
+        .collect::<Vec<_>>(),
+    )
+}
+
+/// `create_quote_confidential`. Same accounts as `create_quote` — it is the
+/// same `CreateQuote` context — but the cash amount is replaced by a
+/// commitment, and there is no `settlement_mode` argument because the
+/// entrypoint fixes it.
+#[allow(clippy::too_many_arguments)]
+pub fn create_quote_confidential_ix(
+    seller: &Pubkey,
+    bond_mint: &Pubkey,
+    cash_mint: &Pubkey,
+    seller_bond_account: &Pubkey,
+    quote_id: [u8; 32],
+    buyer: Pubkey,
+    bond_amount: u64,
+    cash_commitment: [u8; 64],
+    expiry: i64,
+    extras: Vec<AccountMeta>,
+) -> Instruction {
+    let quote = quote_pda(seller, &quote_id);
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::CreateQuoteConfidential {
+            quote_id,
+            buyer,
+            bond_amount,
+            cash_commitment,
+            expiry,
         }
         .data(),
         veil_settlement::accounts::CreateQuote {
