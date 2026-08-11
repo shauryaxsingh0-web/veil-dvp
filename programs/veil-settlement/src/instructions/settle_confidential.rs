@@ -72,11 +72,12 @@ pub use solana_sdk_ids::zk_elgamal_proof_program::ID as ZK_ELGAMAL_PROOF_PROGRAM
 /// `ProofContextState` layout: authority (32) ‖ proof_type (1) ‖ context.
 const CONTEXT_AUTHORITY_LEN: usize = 32;
 const PROOF_TYPE_OFFSET: usize = CONTEXT_AUTHORITY_LEN;
-const CONTEXT_BODY_OFFSET: usize = CONTEXT_AUTHORITY_LEN + 1;
+pub(crate) const CONTEXT_BODY_OFFSET: usize = CONTEXT_AUTHORITY_LEN + 1;
 
 /// `ProofType` discriminants, from `solana_zk_sdk`. Named rather than inlined so
 /// a reader can check them against the SDK without decoding a magic number.
 const PROOF_TYPE_CIPHERTEXT_COMMITMENT_EQUALITY: u8 = 3;
+pub(crate) const PROOF_TYPE_PUBKEY_VALIDITY: u8 = 4;
 const PROOF_TYPE_BATCHED_RANGE_PROOF_U128: u8 = 7;
 const PROOF_TYPE_BATCHED_GROUPED_CIPHERTEXT_3_HANDLES_VALIDITY: u8 = 12;
 
@@ -84,6 +85,8 @@ const PROOF_TYPE_BATCHED_GROUPED_CIPHERTEXT_3_HANDLES_VALIDITY: u8 = 12;
 const EQUALITY_CONTEXT_LEN: usize = CONTEXT_BODY_OFFSET + 32 + 64 + 32; // 161
 const VALIDITY_CONTEXT_LEN: usize = CONTEXT_BODY_OFFSET + 32 * 3 + 128 * 2; // 385
 const RANGE_CONTEXT_LEN: usize = CONTEXT_BODY_OFFSET + 32 * 8 + 8; // 297
+/// `PubkeyValidityProofContext` is a single ElGamal public key.
+pub(crate) const PUBKEY_VALIDITY_CONTEXT_LEN: usize = CONTEXT_BODY_OFFSET + 32; // 65
 
 #[derive(Accounts)]
 pub struct SettleConfidential<'info> {
@@ -183,7 +186,7 @@ pub struct SettleConfidential<'info> {
 /// Without this, any account of the right size could be passed: the whole point
 /// of a context account is that the ZK program vouched for it, and that is only
 /// true if the ZK program *owns* it.
-fn read_proof_context<'a>(
+pub(crate) fn read_proof_context<'a>(
     account: &'a UncheckedAccount<'a>,
     expected_type: u8,
     expected_len: usize,

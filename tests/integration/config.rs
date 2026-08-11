@@ -5,12 +5,10 @@
 //! program, the instruction encoding matches what the program expects, and the
 //! account layout round-trips.
 
-use anchor_lang::{
-    solana_program::instruction::Instruction, AccountDeserialize, InstructionData, ToAccountMetas,
-};
+use anchor_lang::AccountDeserialize;
 use solana_signer::Signer;
 use veil_tests::{
-    dvp::{config_pda, initialize_config_ix},
+    dvp::{config_pda, initialize_config_ix, set_paused_ix},
     TestEnv, TEST_CLUSTER_DOMAIN,
 };
 
@@ -23,18 +21,6 @@ fn read_config(env: &TestEnv) -> Config {
         .expect("config account does not exist");
     let mut data: &[u8] = &account.data;
     Config::try_deserialize(&mut data).expect("config failed to deserialize")
-}
-
-fn set_paused_ix(admin: &anchor_lang::prelude::Pubkey, paused: bool) -> Instruction {
-    Instruction::new_with_bytes(
-        veil_settlement::ID,
-        &veil_settlement::instruction::SetPaused { paused }.data(),
-        veil_settlement::accounts::SetPaused {
-            admin: *admin,
-            config: config_pda(),
-        }
-        .to_account_metas(None),
-    )
 }
 
 #[test]

@@ -120,3 +120,7 @@ path = "confidential/binding.rs"
 [[test]]
 name = "confidential_quote"
 path = "confidential/quote.rs"
+
+[[test]]
+name = "confidential_escrow_guards"
+path = "confidential/escrow_guards.rs"

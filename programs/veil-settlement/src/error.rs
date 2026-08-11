@@ -133,6 +133,10 @@ pub enum VeilError {
     CashAmountNotConfidential,
     #[msg("A public quote must not carry a cash commitment")]
     UnexpectedCashCommitment,
+    #[msg("The cash vault is already configured for confidential transfers")]
+    ConfidentialEscrowAlreadyPrepared,
+    #[msg("Preparing the confidential cash escrow was rejected by Token-2022")]
+    ConfidentialEscrowFailed,
 
     // -- INV-22: exact confidential payment binding ------------------------
     #[msg("A compressed curve point in the proof data is invalid")]

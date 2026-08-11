@@ -131,6 +131,20 @@ pub mod veil_settlement {
         instructions::accept_quote::handle_accept_quote(ctx)
     }
 
+    /// Make the cash vault a confidential account, and fund it (M4).
+    ///
+    /// Four Token-2022 instructions the quote PDA has to authorise — reallocate,
+    /// configure, deposit, apply — plus the buyer's public escrow transfer. This
+    /// is where the custody split is created: the PDA stays the token authority,
+    /// the buyer's ElGamal key becomes the vault's encryption key, and the
+    /// program never touches secret material.
+    pub fn prepare_confidential_escrow<'info>(
+        ctx: Context<'info, PrepareConfidentialEscrow<'info>>,
+        args: ConfidentialEscrowArgs,
+    ) -> Result<()> {
+        instructions::prepare_confidential_escrow::handle_prepare_confidential_escrow(ctx, args)
+    }
+
     /// Seller withdraws an unaccepted quote and reclaims the escrowed bonds.
     pub fn cancel_quote<'info>(ctx: Context<'info, CancelQuote<'info>>) -> Result<()> {
         instructions::cancel_quote::handle_cancel_quote(ctx)

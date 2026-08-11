@@ -626,6 +626,18 @@ pub fn initialize_config_ix(admin: &Pubkey) -> Instruction {
     )
 }
 
+pub fn set_paused_ix(admin: &Pubkey, paused: bool) -> Instruction {
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::SetPaused { paused }.data(),
+        veil_settlement::accounts::SetPaused {
+            admin: *admin,
+            config: config_pda(),
+        }
+        .to_account_metas(None),
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn create_quote_ix(
     seller: &Pubkey,
@@ -666,6 +678,46 @@ pub fn create_quote_ix(
         .into_iter()
         .chain(extras)
         .collect::<Vec<_>>(),
+    )
+}
+
+/// `prepare_confidential_escrow`.
+///
+/// `pubkey_validity_proof_context` is a plain address here: whether it is a
+/// genuine ZK-verified context is exactly what the program checks, so the
+/// builder must be able to pass one that is not.
+#[allow(clippy::too_many_arguments)]
+pub fn prepare_confidential_escrow_ix(
+    buyer: &Pubkey,
+    quote: &Pubkey,
+    cash_mint: &Pubkey,
+    buyer_cash_account: &Pubkey,
+    pubkey_validity_proof_context: &Pubkey,
+    escrow_amount: u64,
+) -> Instruction {
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::PrepareConfidentialEscrow {
+            args: veil_settlement::instructions::ConfidentialEscrowArgs {
+                escrow_amount,
+                decryptable_zero_balance: [0u8; 36],
+                maximum_pending_balance_credit_counter: 65_536,
+                new_decryptable_available_balance: [0u8; 36],
+            },
+        }
+        .data(),
+        veil_settlement::accounts::PrepareConfidentialEscrow {
+            buyer: *buyer,
+            config: config_pda(),
+            quote: *quote,
+            cash_mint: *cash_mint,
+            buyer_cash_account: *buyer_cash_account,
+            cash_vault: vault_pda(quote, cash_mint),
+            pubkey_validity_proof_context: *pubkey_validity_proof_context,
+            token_program: token_2022_id(),
+            system_program: system_program::ID,
+        }
+        .to_account_metas(None),
     )
 }
 

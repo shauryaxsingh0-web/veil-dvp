@@ -79,6 +79,22 @@ pub struct ConfidentialSettlementExecuted {
     pub terms_hash: [u8; 32],
 }
 
+/// The cash vault became a confidential account and was funded.
+///
+/// `escrow_amount` is here because Token-2022's `Deposit` already put it in the
+/// transaction in the clear — omitting it would hide nothing. The **price** is
+/// not here and must never be: it exists only as `quote.cash_commitment`.
+#[event]
+pub struct ConfidentialEscrowPrepared {
+    pub quote: Pubkey,
+    pub buyer: Pubkey,
+    pub cash_mint: Pubkey,
+    pub cash_vault: Pubkey,
+    /// Public by construction — the envelope, not the payment.
+    pub escrow_amount: u64,
+    pub prepared_at: i64,
+}
+
 #[event]
 pub struct QuoteCancelled {
     pub quote: Pubkey,
