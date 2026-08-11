@@ -45,3 +45,7 @@ path = "src/main.rs"
 [[bin]]
 name = "m4-cpi-probe"
 path = "src/bin/cpi_probe.rs"
+
+[[bin]]
+name = "m4-golden-transfer"
+path = "src/bin/golden_transfer.rs"

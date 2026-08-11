@@ -29,6 +29,11 @@ solana-pubkey = "3"
 # "does the confidential cash leg fit alongside the bond leg" is only answerable
 # by serialising a real transaction and counting the bytes.
 bincode = "1.3"
+# Pod ciphertext types for building the confidential transfer instruction
+# on chain. This is the family the Anchor 1.1.2 programs must stay on.
+solana-zk-sdk = "4.0.0"
+spl-token-confidential-transfer-proof-extraction = "0.5"
+bytemuck = { version = "1", features = ["min_const_generics"] }
 spl-transfer-hook-interface = { workspace = true }
 solana-sdk-ids = { workspace = true }
 spl-associated-token-account-interface = { workspace = true }
@@ -100,3 +105,7 @@ path = "confidential/artifacts.rs"
 [[test]]
 name = "confidential_layout"
 path = "confidential/layout.rs"
+
+[[test]]
+name = "confidential_encoding_parity"
+path = "confidential/encoding_parity.rs"

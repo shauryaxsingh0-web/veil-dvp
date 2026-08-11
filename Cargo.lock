@@ -4567,6 +4567,7 @@ version = "0.1.0"
 dependencies = [
  "anchor-lang",
  "bincode",
+ "bytemuck",
  "eligibility-hook",
  "litesvm",
  "solana-keypair",
@@ -4575,8 +4576,10 @@ dependencies = [
  "solana-sdk-ids",
  "solana-signer",
  "solana-transaction",
+ "solana-zk-sdk",
  "spl-associated-token-account-interface",
  "spl-token-2022-interface",
+ "spl-token-confidential-transfer-proof-extraction",
  "spl-transfer-hook-interface",
  "veil-settlement",
 ]
