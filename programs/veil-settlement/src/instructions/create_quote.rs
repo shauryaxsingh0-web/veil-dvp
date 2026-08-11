@@ -90,6 +90,7 @@ pub fn handle_create_quote<'info>(
         buyer,
         bond_amount,
         cash_amount,
+        cash_commitment: [0u8; 64],
         expiry,
         settlement_mode,
     };
@@ -163,6 +164,11 @@ pub struct QuoteParams {
     pub buyer: Pubkey,
     pub bond_amount: u64,
     pub cash_amount: u64,
+    /// ElGamal ciphertext committing to the agreed cash amount, for a
+    /// confidential quote. All-zero for a public one. This is a plain Rust
+    /// struct shared between creation paths, not an instruction argument, so
+    /// adding it changes no on-chain ABI.
+    pub cash_commitment: [u8; 64],
     pub expiry: i64,
     pub settlement_mode: SettlementMode,
 }
@@ -193,10 +199,28 @@ pub fn validate_and_hash(
     require!(ttl >= MIN_QUOTE_TTL_SECONDS, VeilError::ExpiryTooSoon);
     require!(ttl <= MAX_QUOTE_TTL_SECONDS, VeilError::ExpiryTooDistant);
 
-    require!(
-        params.settlement_mode == SettlementMode::Public,
-        VeilError::ConfidentialNotImplemented
-    );
+    // A confidential quote must actually commit to an amount, and a public one
+    // must not carry a commitment. Without the first check a "confidential"
+    // quote would bind nothing at all; without the second, two different quotes
+    // could share a terms hash preimage shape.
+    match params.settlement_mode {
+        SettlementMode::ConfidentialCash => {
+            require!(
+                params.cash_commitment != [0u8; 64],
+                VeilError::MissingCashCommitment
+            );
+            require!(
+                params.cash_amount == 0,
+                VeilError::CashAmountNotConfidential
+            );
+        }
+        SettlementMode::Public => {
+            require!(
+                params.cash_commitment == [0u8; 64],
+                VeilError::UnexpectedCashCommitment
+            );
+        }
+    }
 
     Ok(compute_terms_hash(&TermsInput {
         program_id: &crate::ID,
@@ -208,7 +232,7 @@ pub fn validate_and_hash(
         cash_mint,
         bond_amount: params.bond_amount,
         cash_amount: params.cash_amount,
-        cash_commitment: &[0u8; 64],
+        cash_commitment: &params.cash_commitment,
         expiry: params.expiry,
         settlement_mode: params.settlement_mode,
     }))
@@ -234,11 +258,84 @@ pub fn write_quote(
     quote.cash_mint = cash_mint;
     quote.bond_amount = params.bond_amount;
     quote.cash_amount = params.cash_amount;
-    quote.cash_commitment = [0u8; 64];
+    quote.cash_commitment = params.cash_commitment;
     quote.expiry = params.expiry;
     quote.created_at = now;
     quote.status = QuoteStatus::Created;
     quote.settlement_mode = params.settlement_mode;
     quote.terms_hash = terms_hash;
     quote.bump = bump; // INV-11
+}
+
+/// Create a **confidential-cash** quote.
+///
+/// A separate entrypoint rather than an extra argument on `create_quote`,
+/// deliberately: `create_quote` is M1 surface that the public settlement path,
+/// the signed-RFQ path and 120 existing tests all depend on, and widening its
+/// instruction data would change an ABI those depend on for no benefit.
+///
+/// `cash_amount` is forced to zero — for a confidential quote the amount lives
+/// in `cash_commitment`, and leaving a plaintext copy in the account would
+/// defeat the entire point.
+pub fn handle_create_quote_confidential<'info>(
+    ctx: Context<'info, CreateQuote<'info>>,
+    quote_id: [u8; 32],
+    buyer: Pubkey,
+    bond_amount: u64,
+    cash_commitment: [u8; 64],
+    expiry: i64,
+) -> Result<()> {
+    let now = Clock::get()?.unix_timestamp;
+    let seller = ctx.accounts.seller.key();
+    let bond_mint = ctx.accounts.bond_mint.key();
+    let cash_mint = ctx.accounts.cash_mint.key();
+
+    let params = QuoteParams {
+        quote_id,
+        buyer,
+        bond_amount,
+        cash_amount: 0,
+        cash_commitment,
+        expiry,
+        settlement_mode: SettlementMode::ConfidentialCash,
+    };
+
+    let terms_hash = validate_and_hash(
+        &params,
+        &seller,
+        &bond_mint,
+        &cash_mint,
+        &ctx.accounts.config.cluster_domain,
+        now,
+    )?;
+
+    let quote_key = ctx.accounts.quote.key();
+    let quote_bump = ctx.bumps.quote;
+    write_quote(
+        &mut ctx.accounts.quote,
+        &params,
+        seller,
+        bond_mint,
+        cash_mint,
+        terms_hash,
+        now,
+        quote_bump,
+    );
+
+    emit!(QuoteCreated {
+        quote: quote_key,
+        quote_id,
+        seller,
+        buyer,
+        bond_mint,
+        cash_mint,
+        bond_amount,
+        // Zero, and meaningfully so: for a confidential quote the amount is in
+        // `cash_commitment` on the account, never in an event.
+        cash_amount: 0,
+        expiry,
+        terms_hash,
+    });
+
+    Ok(())
 }

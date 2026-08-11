@@ -127,4 +127,10 @@ pub enum VeilError {
     NotAConfidentialAccount,
     #[msg("The confidential cash transfer was rejected by Token-2022")]
     ConfidentialTransferFailed,
+    #[msg("A confidential quote must carry a non-zero cash commitment")]
+    MissingCashCommitment,
+    #[msg("A confidential quote must not carry a plaintext cash amount")]
+    CashAmountNotConfidential,
+    #[msg("A public quote must not carry a cash commitment")]
+    UnexpectedCashCommitment,
 }

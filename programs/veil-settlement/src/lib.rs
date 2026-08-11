@@ -77,6 +77,28 @@ pub mod veil_settlement {
         )
     }
 
+    /// Create a **confidential-cash** quote (M4).
+    ///
+    /// The cash amount is committed to as an ElGamal ciphertext rather than
+    /// stored in the clear. Settles via `settle_confidential`.
+    pub fn create_quote_confidential<'info>(
+        ctx: Context<'info, CreateQuote<'info>>,
+        quote_id: [u8; 32],
+        buyer: Pubkey,
+        bond_amount: u64,
+        cash_commitment: [u8; 64],
+        expiry: i64,
+    ) -> Result<()> {
+        instructions::create_quote::handle_create_quote_confidential(
+            ctx,
+            quote_id,
+            buyer,
+            bond_amount,
+            cash_commitment,
+            expiry,
+        )
+    }
+
     /// Create a quote from an **offchain, seller-signed RFQ** (M3).
     ///
     /// Requires an Ed25519 precompile instruction immediately before this one,

@@ -115,6 +115,10 @@ pub fn handle_create_quote_signed<'info>(
         buyer,
         bond_amount,
         cash_amount,
+        // The signed-RFQ path stays public-only for now: an offchain RFQ that
+        // committed to a confidential amount would need the commitment inside
+        // the signed preimage, which is M5 work.
+        cash_commitment: [0u8; 64],
         expiry,
         settlement_mode,
     };
