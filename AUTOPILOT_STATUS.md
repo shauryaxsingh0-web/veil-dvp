@@ -20,14 +20,42 @@ valid work; that work was kept, not discarded.
 
 ## 2. Current phase
 
-**Phase 2 — real integrated confidential settlement.** Not started.
+**Phase 2 — real integrated confidential settlement.** In progress.
 
-Phase 1 (exact confidential payment binding) is **COMPLETE**.
+- Phase 1 (exact confidential payment binding): **COMPLETE**
+- Phase 2 step 1–3 (v3 build, canonical-keypair deploy, programs load and are
+  executable on an isolated validator): **COMPLETE** — `scripts/run-m4-deploy-check.sh`,
+  `artifacts/m4-deploy-check.json`
+- Phase 2 step 4+ (config init → registry → quote → settlement): **not started**
 
 ## 3. Current task
 
-Build the isolated real-validator harness that executes the genuine
-`settle_confidential` instruction end to end.
+Extend the harness from "programs deployed" to "settlement executed": Veil
+config init, eligibility registry + ELAM, approvals, mints, confidential quote,
+escrow, accept, vault configuration, four proof contexts, and the real
+`settle_confidential` call.
+
+### The open design decision for this step
+
+The harness needs BOTH Anchor instruction encoding for Veil (anchor-lang 1.1.2
+family, `solana-zk-sdk 4.0.0`) AND confidential key handling. `tools/m4-context-probe`
+lives outside the workspace on the `solana-zk-sdk 7.0.1` family and CANNOT
+import `veil-settlement` without a version conflict. Two viable routes:
+
+* **(a) harness inside the workspace** (`veil-tests`), which can import
+  `veil-settlement` directly for instruction encoding and use zk-sdk 4.0.0 for
+  the buyer's ElGamal keys. Requires Veil to configure the seller's confidential
+  account itself rather than via `spl-token` CLI, so no CLI-derived keys are
+  involved and no 7.0.1 dependency is needed. `tests/confidential/encoding_parity.rs`
+  already proves the 2.1.0 family encodes the confidential transfer identically
+  to the family devnet accepted, which is the main risk in this route.
+* **(b) split harness**: shell + `spl-token` CLI for setup, a workspace binary
+  for Veil instructions, and the existing probe for decryption.
+
+Route (a) is preferred: one crate, one dependency family, no CLI-derivation
+coupling. Its one unproven assumption is that 2.1.0 encodes `ConfigureAccount`,
+`Deposit` and `ApplyPendingBalance` compatibly — verify that first, the same way
+`encoding_parity.rs` verified `Transfer`.
 
 ## 4. Completed checkpoint commits
 
@@ -40,6 +68,8 @@ Build the isolated real-validator harness that executes the genuine
 | `b9a26db` | INV-22 binding design, verified from pinned crate source |
 | `b6db861` | **Phase 1: INV-22 exact payment binding implemented** |
 | `901b367` | Corrected a stale status line; recorded re-measured sizes |
+| `a9b24c7` | This autopilot control file |
+| *(pending)* | Phase 2 deploy check — real programs deploy and load as sbpf v3 |
 
 ## 5. Tests currently passing
 
@@ -83,6 +113,12 @@ measured** — needs the validator.
 
 **None.** No command is currently failing.
 
+Resolved since creation: the real Veil programs **do** deploy and load on an
+isolated validator as sbpf v3 under their canonical ids
+(`artifacts/m4-deploy-check.json`, 0 loader rejections). `solana program show`
+needs an explicit `--keypair`, or it looks for the user's default signer at
+`~/.config/solana/id.json` — which this project must never depend on or modify.
+
 Open gaps (not blockers):
 1. **INV-22 is implemented and host-validated, NOT enforced.** Enforcement
    requires the underpayment attack to fail against the real program on a
@@ -99,14 +135,18 @@ None — tree is clean.
 
 ## 9. Next implementation action
 
-Build the Phase 2 harness:
-
-- `scripts/run-m4-integrated-settlement.sh`
-- `tools/m4-context-probe/src/bin/integrated.rs`
-
-Reuse `tools/m4-context-probe/src/bin/split_authority.rs` — it already performs
-the confidential half correctly (configure a PDA-owned vault with the buyer's
-ElGamal key by CPI, deposit, apply, build proof contexts, transfer).
+1. Extend `tests/confidential/encoding_parity.rs` to cover `configure_account`,
+   `deposit` and `apply_pending_balance`, confirming the workspace's
+   `spl-token-2022-interface 2.1.0` encodes them identically to the 3.0.0 family
+   already proven against devnet. Emit the golden vectors from
+   `tools/m4-context-probe --bin m4-golden-transfer` (extend it likewise).
+2. If parity holds, build the harness as **route (a)**: a workspace binary
+   `tests/src/bin/integrated.rs` plus `scripts/run-m4-integrated-settlement.sh`,
+   driving the deployed programs over JSON-RPC.
+3. Reuse `tools/m4-context-probe/src/bin/split_authority.rs` as the reference for
+   the confidential half — it already configures a PDA-owned vault with a
+   separate party's ElGamal key by CPI, deposits, applies, builds proof contexts
+   and transfers, all proven on a validator.
 
 Three constraints that will otherwise cost a debugging cycle each:
 
@@ -127,19 +167,12 @@ Three constraints that will otherwise cost a debugging cycle each:
 ## 10. Next command to run
 
 ```bash
-cargo build-sbf --arch v3 --sbf-out-dir target/deploy-v3 \
-  --manifest-path programs/veil-settlement/Cargo.toml
+bash scripts/run-m4-deploy-check.sh
 ```
 
-(with `PATH` fronted by
-`$HOME/.local/share/solana/install/releases/4.1.2/solana-release/bin`)
-
-then deploy against an isolated validator with:
-
-```bash
-solana program deploy --program-id target/deploy/veil_settlement-keypair.json \
-  target/deploy-v3/veil_settlement.so
-```
+That rebuilds the v3 artifacts, deploys both programs to a fresh isolated
+validator and asserts they load — the baseline the next step builds on. It
+passes today.
 
 ## 11. Push and deployment status
 

@@ -1,0 +1,8 @@
+{"schema":"veil-dvp/m4-deploy-check/1",
+ "validator":"isolated local, ports 8979/8409/9939",
+ "arch":"sbpf v3","v0_artifacts_preserved":true,
+ "programs":[
+  {"name":"veil_settlement","program_id":"Bc5EE7Ctgi6xL3y4xTUwaDCBWsBTHKCJmaJx3c2jj6Jd","bytes":504544,"deployed":true,"matches_declare_id":true},
+  {"name":"eligibility_hook","program_id":"Bn2RkCrgNpEQMavpvk8CwXw7NRX4wEgccUtQDJxAYHFV","bytes":245536,"deployed":true,"matches_declare_id":true}],
+ "loader_rejections":0,
+ "public_cluster_deployment":false}
