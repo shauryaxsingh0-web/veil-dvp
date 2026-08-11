@@ -34,6 +34,15 @@ solana-sha256-hasher = { workspace = true }
 # mint — see programs/veil-settlement/src/token_cpi.rs for the full explanation.
 spl-token-2022-interface = { workspace = true }
 spl-transfer-hook-interface = { workspace = true }
+# Confidential-transfer instruction building for `settle_confidential`. Already
+# in the graph via spl-token-2022-interface, pinned here so the version this
+# program encodes against is explicit. Byte-for-byte parity with the family that
+# devnet's Token-2022 accepted is pinned by
+# tests/confidential/encoding_parity.rs.
+spl-token-confidential-transfer-proof-extraction = { workspace = true }
+# `min_const_generics` so `[u8; 36]` (an AES ciphertext) can be cast to its pod
+# type; without it bytemuck only implements Pod for power-of-two arrays.
+bytemuck = { workspace = true }
 solana-instructions-sysvar = { workspace = true }
 solana-sdk-ids = { workspace = true }
 

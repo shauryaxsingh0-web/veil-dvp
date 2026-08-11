@@ -113,4 +113,18 @@ pub enum VeilError {
     ProofContextAuthorityMismatch,
     #[msg("Confidential settlement is not implemented in this build")]
     ConfidentialNotImplemented,
+    #[msg("Proof context account is not owned by the ZK ElGamal Proof program")]
+    InvalidProofContextOwner,
+    #[msg("Proof context account holds a different proof type than required")]
+    InvalidProofContextType,
+    #[msg("Proof context account is shorter than its declared proof type")]
+    InvalidProofContextLength,
+    #[msg("Proof was generated for a different confidential source account")]
+    ProofContextSourceMismatch,
+    #[msg("Proof was generated for a different confidential destination account")]
+    ProofContextDestinationMismatch,
+    #[msg("Token account is not configured for confidential transfers")]
+    NotAConfidentialAccount,
+    #[msg("The confidential cash transfer was rejected by Token-2022")]
+    ConfidentialTransferFailed,
 }

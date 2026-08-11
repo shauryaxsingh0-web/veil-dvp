@@ -9,6 +9,7 @@ pub mod quarantine_escrow;
 pub mod reclaim_escrow;
 pub mod release_quarantine;
 pub mod set_paused;
+pub mod settle_confidential;
 pub mod settle_public;
 
 pub use accept_quote::*;
@@ -22,4 +23,5 @@ pub use quarantine_escrow::*;
 pub use reclaim_escrow::*;
 pub use release_quarantine::*;
 pub use set_paused::*;
+pub use settle_confidential::*;
 pub use settle_public::*;

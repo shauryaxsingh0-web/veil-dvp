@@ -150,4 +150,22 @@ pub mod veil_settlement {
     pub fn settle_public<'info>(ctx: Context<'info, SettlePublic<'info>>) -> Result<()> {
         instructions::settle_public::handle_settle_public(ctx)
     }
+
+    /// **Atomic delivery versus payment, with a confidential cash leg.**
+    ///
+    /// The bond moves publicly (the eligibility hook must be able to see it);
+    /// the cash moves as a Token-2022 confidential transfer consuming three
+    /// pre-verified proof contexts. Both in this one instruction, so the same
+    /// atomicity argument as `settle_public` applies (INV-01).
+    ///
+    /// The buyer holds the cash vault's confidential keys and generates the
+    /// proofs; the quote PDA is the token authority and this program signs for
+    /// it. The program never holds secret key material — see
+    /// `docs/PRIVACY_MODEL.md`.
+    pub fn settle_confidential<'info>(
+        ctx: Context<'info, SettleConfidential<'info>>,
+        args: ConfidentialTransferArgs,
+    ) -> Result<()> {
+        instructions::settle_confidential::handle_settle_confidential(ctx, args)
+    }
 }

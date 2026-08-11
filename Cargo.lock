@@ -4549,6 +4549,7 @@ version = "0.1.0"
 dependencies = [
  "anchor-lang",
  "anchor-spl",
+ "bytemuck",
  "litesvm",
  "solana-instructions-sysvar",
  "solana-keypair",
@@ -4558,6 +4559,7 @@ dependencies = [
  "solana-signer",
  "solana-transaction",
  "spl-token-2022-interface",
+ "spl-token-confidential-transfer-proof-extraction",
  "spl-transfer-hook-interface",
 ]
 

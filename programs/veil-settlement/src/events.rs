@@ -59,6 +59,26 @@ pub struct SettlementExecuted {
     pub terms_hash: [u8; 32],
 }
 
+/// Emitted by `settle_confidential`.
+///
+/// Deliberately carries `cash_commitment` and NOT a cash amount: an event is as
+/// public as any other transaction data, so emitting the plaintext would hand
+/// back exactly what the confidential leg exists to hide.
+#[event]
+pub struct ConfidentialSettlementExecuted {
+    pub quote: Pubkey,
+    pub seller: Pubkey,
+    pub buyer: Pubkey,
+    pub bond_mint: Pubkey,
+    pub cash_mint: Pubkey,
+    /// The bond leg is public in this design, so its amount is too.
+    pub bond_amount: u64,
+    /// ElGamal ciphertext committing to the agreed cash amount.
+    pub cash_commitment: [u8; 64],
+    pub settled_at: i64,
+    pub terms_hash: [u8; 32],
+}
+
 #[event]
 pub struct QuoteCancelled {
     pub quote: Pubkey,
