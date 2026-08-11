@@ -38,3 +38,6 @@ dist
 
 # ---- Local validator ledgers (ephemeral) ----
 .localnet/
+
+# ---- Out-of-workspace tool build dirs ----
+tools/**/target/

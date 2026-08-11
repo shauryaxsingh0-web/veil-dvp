@@ -131,7 +131,9 @@ move publicly. Both accounts show pending-credit counter 1.
 exposes no decrypt subcommand. So 474.750000 / 125.250000 are *inferred* from
 the public side and credit counters.
 
-A verifier was built for exactly this: `tests/src/bin/m4_verify_balances.rs`,
+### Attempt 1 — mismatched dependency family (superseded)
+
+`tests/src/bin/m4_verify_balances.rs`,
 using only official crates — `solana-zk-sdk 4.0.0` for `AeKey` /
 `ElGamalKeypair` derivation and decryption, `spl-token-2022-interface` for
 account parsing. No custom cryptography. It never prints or serialises key
@@ -149,12 +151,50 @@ a decryptable balance:
 FATAL: no candidate public seed produced a decryptable balance
 ```
 
-Since the ciphertext was written by `spl-token-cli 5.6.1`, a prebuilt binary
-linked against its own `solana-zk-sdk`, the most likely cause is a **derivation
-or ciphertext-format change between that version and the 4.0.0 used here** —
-not a wrong seed. Confirming this requires reading the exact `spl-token-cli`
-5.6.1 / `spl-token-client` source for the version that produced these bytes and
-pinning the matching `solana-zk-sdk`.
+That diagnosis was right about *there being* skew, and wrong about the mechanism.
+
+### Attempt 2 — exact matching family, and the real KDF story
+
+`tools/m4-balance-verifier/` pins the family `spl-token-cli 5.6.1` uses:
+`solana-zk-sdk =7.0.1`, `solana-zk-sdk-pod =0.1.2`,
+`spl-token-2022-interface =3.0.0`. It is **excluded from the workspace** so the
+on-chain programs stay on the Anchor 1.1.2 family.
+
+Reading that source produced a concrete finding: **there was a KDF migration.**
+`solana-zk-sdk` used to derive confidential keys with a non-standard
+`Truncate-128(SHA3-512(...))` construction. In 7.0.1 those constructors are
+renamed `AeKey::new_from_signer_legacy` / `ElGamalKeypair::new_from_signer_legacy`
+and deprecated, and the current derivation is **HKDF-SHA512** via
+`encryption::derivation::derive_confidential_keys`
+(`solana-zk-sdk-7.0.1/src/encryption/derivation.rs`, see
+solana-program/zk-elgamal-proof#35). The 4.0.0 `new_from_signer` used in attempt
+1 was the legacy KDF.
+
+So the public-seed convention was never the problem. But **neither derivation
+works either**, and the divergence is now precisely located.
+
+### The first point of divergence
+
+The verifier compares the **derived ElGamal public key against the
+`elgamal_pubkey` the account itself records**, for both official derivations:
+
+```
+DIAGNOSTIC elgamal_match: hkdf=false legacy=false
+signer_pubkey=D6vCEK62mqEqi96iFANwNAVViM6yTZk2HCWgM9HXc4PZ
+token_account=CLofhkxVwYCh8p433MZtN8ppEyXvxJ5nMTPEGH8R768n
+```
+
+Neither reproduces it. The divergence is therefore **upstream of the
+ciphertext** — in key derivation, not in the AES layer or the POD conversion.
+Ruled out by direct check: the signer is genuinely the account's owner (the
+snapshot's owner field equals the on-disk keypair's public key), and the token
+account address used as the public seed is the account being decrypted.
+
+What remains untested, and is the next step: read `spl-token-client 0.19.0`'s
+actual call path for `configure-confidential-transfer-account` to see what it
+passes as the public seed and which derivation helper it calls. The candidates
+are that the CLI seeds with something other than the token-account address, or
+that it derives from its *default* signer rather than the `--owner` argument.
 
 Until the plaintexts are actually read, 474.750000 / 125.250000 remain
 **inferred** from the public side and the credit counters. That inference is

@@ -1,0 +1,21 @@
+[package]
+name = "m4-balance-verifier"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# EXACT pins matching spl-token-cli 5.6.1, which wrote the ciphertexts we read.
+# Loose ranges are not acceptable here: the whole point is byte-compatibility
+# with the writer, and a minor bump silently reintroduces the skew this crate
+# exists to eliminate.
+[dependencies]
+solana-zk-sdk = "=7.0.1"
+solana-zk-sdk-pod = "=0.1.2"
+spl-token-2022-interface = "=3.0.0"
+solana-keypair = "3"
+solana-pubkey = "3"
+solana-signer = "3"
+
+[[bin]]
+name = "m4-balance-verifier"
+path = "src/main.rs"

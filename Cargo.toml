@@ -1,5 +1,11 @@
 [workspace]
 members = ["programs/*", "tests"]
+# The M4 balance verifier is deliberately OUTSIDE the workspace. It must pin the
+# dependency family that `spl-token-cli 5.6.1` uses (solana-zk-sdk 7.0.1,
+# spl-token-2022-interface 3.0.0) in order to decrypt what that CLI wrote.
+# Pulling those into the workspace would silently upgrade the settlement
+# programs' on-chain dependencies, which must stay on the Anchor 1.1.2 family.
+exclude = ["tools/m4-balance-verifier"]
 resolver = "2"
 
 [workspace.package]
