@@ -49,3 +49,7 @@ path = "src/bin/cpi_probe.rs"
 [[bin]]
 name = "m4-golden-transfer"
 path = "src/bin/golden_transfer.rs"
+
+[[bin]]
+name = "m4-split-authority"
+path = "src/bin/split_authority.rs"
