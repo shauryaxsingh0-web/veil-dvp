@@ -1,6 +1,12 @@
 # INV-22 — Exact Confidential Payment Binding
 
-**Design note · 2026-08-11 · NOT YET IMPLEMENTED.**
+**Design note · 2026-08-11 · IMPLEMENTED AND HOST-VALIDATED (commit `b6db861`);
+NOT YET ENFORCED ON A VALIDATOR.**
+
+The mechanism in §4 is implemented in `programs/veil-settlement/src/confidential_binding.rs`
+and covered by 17 host-side tests plus 4 module unit tests. It has **not** yet
+been exercised against the real integrated program on a validator, so INV-22
+remains *implemented*, not *enforced* — see §6.
 
 This document exists because the mechanism below was worked out from pinned
 crate source, and re-deriving it is the expensive part. Every structure, field
@@ -86,8 +92,10 @@ orders handles `source, destination, auditor`, matching the pubkey order
 
 ## 5. Cost
 
-- One extra account in `settle_confidential` (+32 B). Legacy margin was 288 B, so
-  ~256 B remain — still fits, but this **must be re-measured**, not assumed.
+- One extra account in `settle_confidential`. **Re-measured, not assumed:**
+  legacy **977 B** (21 accounts, 7 writable, 1 signer) leaving **255 B** margin;
+  v0 + ALT **734 B** leaving **498 B**. The old 944 B / 701 B figures are
+  superseded.
 - One extra proof-context creation transaction (225 B account; rent ≈ 2.6 M
   lamports, recovered on close).
 - Curve work on chain: 2 `multiply_ristretto` + 2 `add_ristretto`. Needs
