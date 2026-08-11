@@ -15,6 +15,7 @@
 //! Security invariants are documented in `docs/SECURITY_INVARIANTS.md` and
 //! referenced from the enforcing code as `// INV-xx`.
 
+pub mod confidential_binding;
 pub mod constants;
 pub mod error;
 pub mod events;

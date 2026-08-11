@@ -17,8 +17,14 @@
 //!
 //! What remains a projection is clearly labelled as one: the confidential-leg
 //! compute figure comes from `artifacts/m4-cpi-spike.json` (measured on a real
-//! validator, via CPI, with a PDA authority), because `settle_confidential`
-//! does not exist yet — that is Phase C.
+//! validator, via CPI, with a PDA authority). `settle_confidential` now exists
+//! but has not yet been executed against a validator, so the SIZE here is a
+//! serialized measurement of the real account list while the CU total remains a
+//! projection over measured parts.
+//!
+//! The layout now carries FOUR proof contexts: the three standard transfer
+//! proofs plus the INV-22 amount binding. The old 944 B / 701 B figures are
+//! superseded and must not be reused.
 
 use anchor_lang::prelude::AccountMeta;
 use anchor_lang::solana_program::instruction::Instruction;
@@ -279,13 +285,15 @@ fn projected_instruction(d: &Dvp) -> (Instruction, Vec<Pubkey>) {
         transfer_extra_accounts(&d.bond_mint, &quote, &d.buyer.pubkey()),
     );
 
-    // The confidential cash leg adds three pre-verified proof contexts. They are
-    // read-only and non-signer — measured, not assumed, in
+    // The confidential cash leg adds FOUR pre-verified proof contexts: the three
+    // standard transfer proofs plus the INV-22 amount binding. All read-only and
+    // non-signer — measured, not assumed, in
     // `artifacts/m4-context-replay.json`.
     let contexts = vec![
-        Pubkey::new_unique(), // equality
+        Pubkey::new_unique(), // equality (source balance)
         Pubkey::new_unique(), // ciphertext validity
         Pubkey::new_unique(), // range
+        Pubkey::new_unique(), // INV-22 amount binding (ciphertext-ciphertext equality)
     ];
     for c in &contexts {
         ix.accounts.push(AccountMeta::new_readonly(*c, false));

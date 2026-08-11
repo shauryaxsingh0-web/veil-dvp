@@ -43,6 +43,7 @@ spl-token-confidential-transfer-proof-extraction = { workspace = true }
 # `min_const_generics` so `[u8; 36]` (an AES ciphertext) can be cast to its pod
 # type; without it bytemuck only implements Pod for power-of-two arrays.
 bytemuck = { workspace = true }
+solana-curve25519 = { workspace = true }
 solana-instructions-sysvar = { workspace = true }
 solana-sdk-ids = { workspace = true }
 

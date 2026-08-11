@@ -52,6 +52,13 @@ spl-token-2022-interface = "2.1.0"
 # Used by `settle_confidential` to place each proof in a context state account.
 spl-token-confidential-transfer-proof-extraction = "0.5"
 bytemuck = { version = "1", features = ["min_const_generics"] }
+# On-chain ristretto arithmetic for INV-22: recombining the transfer's low and
+# high destination ciphertexts. Ships BOTH a host (dalek) and an SBF (syscall)
+# implementation, so the same validation code is unit-testable off chain.
+# `agave-unstable-api` is required to acknowledge these syscall wrappers may
+# change without a semver bump. Acknowledged deliberately: the alternative is
+# no on-chain curve arithmetic, and therefore no exact-payment binding at all.
+solana-curve25519 = { version = "3.1.14", features = ["agave-unstable-api"] }
 
 # Ed25519 RFQ verification (M3): instruction-sysvar introspection and the
 # native Ed25519 program id. Anchor 1.x's `solana_program` shim exposes neither.

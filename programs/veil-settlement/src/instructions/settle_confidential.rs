@@ -21,20 +21,18 @@
 //! buyer can *read* it without being able to move it alone. Both halves were
 //! demonstrated against a real validator before this instruction was written.
 //!
-//! ## What this instruction does NOT enforce
+//! ## Exact payment binding (INV-22)
 //!
-//! It cannot verify that the confidential amount transferred equals the amount
-//! the parties agreed. The three standard transfer proofs establish that the
-//! transfer is *well formed* — the sender owns the balance, the ciphertexts are
-//! valid under all three keys, and no value is created — but none of them binds
-//! the amount to `quote.cash_commitment`. Doing that needs a fourth,
-//! ciphertext-ciphertext equality proof.
+//! The three standard transfer proofs establish that the transfer is *well
+//! formed* — the sender owns the balance, the ciphertexts are valid under all
+//! three keys, no value is created — but **none of them says how much was
+//! sent**. A fourth, `CiphertextCiphertextEquality`, closes that: it ties
+//! `quote.cash_commitment` (immutable, inside the signed terms hash) to the
+//! destination ciphertext of the transfer actually being submitted. See
+//! `crate::confidential_binding` and `docs/INV22_DESIGN.md`.
 //!
-//! **This is a real gap in delivery-versus-payment for the confidential path**
-//! and is recorded as such in `docs/LIMITATIONS.md`. It is not hidden behind an
-//! optimistic comment: a buyer can currently settle a confidential quote by
-//! paying less than the agreed price, and only the seller's own decryption will
-//! reveal it. See `INV-22` for the intended enforcement.
+//! Without it a buyer could settle a confidential quote by underpaying, and only
+//! the seller's own later decryption would reveal it.
 
 use anchor_lang::prelude::*;
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
@@ -45,6 +43,7 @@ use spl_token_2022_interface::extension::{
 use spl_token_2022_interface::state::Account as TokenAccountState;
 use spl_token_confidential_transfer_proof_extraction::instruction::ProofLocation;
 
+use crate::confidential_binding::{verify_amount_binding, AmountBinding};
 use crate::constants::*;
 use crate::error::VeilError;
 use crate::events::ConfidentialSettlementExecuted;
@@ -167,6 +166,14 @@ pub struct SettleConfidential<'info> {
     pub ciphertext_validity_proof_context: UncheckedAccount<'info>,
     /// CHECK: as above.
     pub range_proof_context: UncheckedAccount<'info>,
+
+    /// INV-22. Read-only and non-signer, like every other proof context.
+    ///
+    /// CHECK: validated in the handler — owner, proof type, length, both
+    /// ElGamal keys, that its first ciphertext is THIS quote's immutable
+    /// `cash_commitment`, and that its second ciphertext is the destination
+    /// ciphertext of the transfer actually being submitted.
+    pub amount_equality_proof_context: UncheckedAccount<'info>,
 }
 
 /// Read a proof-context account after checking it is what it claims to be.
@@ -277,6 +284,26 @@ pub fn handle_settle_confidential<'info>(
             body[32..64] == destination_key,
             VeilError::ProofContextDestinationMismatch
         );
+
+        // ---- INV-22: the amount actually transferred is the amount agreed ---
+        //
+        // The three proofs above establish the transfer is WELL FORMED. None of
+        // them says how much was sent. This is the check that makes the
+        // confidential leg delivery-versus-payment rather than
+        // delivery-versus-something.
+        let equality_data = ctx
+            .accounts
+            .amount_equality_proof_context
+            .try_borrow_data()?;
+        verify_amount_binding(&AmountBinding {
+            equality_owner: ctx.accounts.amount_equality_proof_context.owner,
+            equality_data: &equality_data,
+            validity_body: &body,
+            vault_elgamal_pubkey: &source_key,
+            destination_elgamal_pubkey: &destination_key,
+            cash_commitment: &ctx.accounts.quote.cash_commitment,
+            proof_program: &ZK_ELGAMAL_PROOF_PROGRAM_ID,
+        })?;
     }
     {
         // Range proof: bounds the amounts. It carries no key to bind to, so

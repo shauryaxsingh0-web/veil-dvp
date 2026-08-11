@@ -133,4 +133,18 @@ pub enum VeilError {
     CashAmountNotConfidential,
     #[msg("A public quote must not carry a cash commitment")]
     UnexpectedCashCommitment,
+
+    // -- INV-22: exact confidential payment binding ------------------------
+    #[msg("A compressed curve point in the proof data is invalid")]
+    InvalidCurvePoint,
+    #[msg("The grouped transfer ciphertext is malformed or truncated")]
+    MalformedGroupedCiphertext,
+    #[msg("Amount-binding proof is for a different confidential source key")]
+    AmountBindingSourceKeyMismatch,
+    #[msg("Amount-binding proof is for a different confidential destination key")]
+    AmountBindingDestinationKeyMismatch,
+    #[msg("Amount-binding proof does not match this quote's cash commitment")]
+    AmountBindingCommitmentMismatch,
+    #[msg("Amount-binding proof does not match the transfer being submitted")]
+    AmountBindingTransferMismatch,
 }
