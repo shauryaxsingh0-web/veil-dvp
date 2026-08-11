@@ -27,7 +27,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 LEDGER=".localnet/m4-ledger"; LOGDIR=".localnet/m4-logs"
 KEYDIR=".keys/m4-local";           CFG=".localnet/m4-cli.yml"
-ART="artifacts/m4-local-lifecycle.json"
+# `VEIL_RUN_LABEL` names the committed artifacts so two clean runs can be kept
+# side by side without one clobbering the other.
+LABEL="${VEIL_RUN_LABEL:-local-lifecycle}"
+ART="artifacts/m4-${LABEL}.json"
+CONF_ART="artifacts/m4-${LABEL}-confidential.json"
 
 TOKEN_2022="TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
 ZK_PROGRAM="ZkE1Gama1Proof11111111111111111111111111111"
@@ -103,7 +107,19 @@ YAML
 
 "$SOLANA" --url "$URL" airdrop 100 "$SENDER"    >/dev/null 2>&1 || die "airdrop sender"
 "$SOLANA" --url "$URL" airdrop 100 "$RECIPIENT" >/dev/null 2>&1 || die "airdrop recipient"
-"$SOLANA" --url "$URL" confirm -v "$("$SOLANA" --url "$URL" address -k "$KEYDIR/sender.json" >/dev/null 2>&1; echo)" >/dev/null 2>&1 || true
+
+# Wait for the slot to advance strictly past the airdrops before any logical
+# step opens its capture window. Without this the first step's window can
+# swallow a faucet transfer: a previous run pair reported 20 transactions and 19
+# for the same lifecycle, the extra one being a System-only airdrop to `sender`.
+# `sender` is in the collector's "interesting" set, so no account filter can
+# distinguish it after the fact — the fix has to be the window boundary.
+AIRDROP_SLOT="$("$SOLANA" --url "$URL" slot 2>/dev/null || echo 0)"
+for _ in $(seq 1 60); do
+  NOW="$("$SOLANA" --url "$URL" slot 2>/dev/null || echo 0)"
+  [ "$NOW" -gt "$AIRDROP_SLOT" ] && break
+  sleep 0.5
+done
 
 # now the ZK probe with a genuinely funded, visible payer
 python3 scripts/zk-capability-probe.py "$URL" "$SENDER" | tee "$LOGDIR/zk-probe.txt"
@@ -204,25 +220,118 @@ T balance --address "$RECIP_ATA"  > "$LOGDIR/recipient-balance.txt" 2>&1
 
 dump_account "$SENDER_ATA" "$LOGDIR/sender-final.bin"
 dump_account "$RECIP_ATA"  "$LOGDIR/recipient-final.bin"
+dump_account "$MINT"       "$LOGDIR/mint-final.bin"
 
-echo "→ independent confidential-balance verification (official crates)"
-VERIFY_BIN="target/debug/m4-verify-balances"
-[ -x "$VERIFY_BIN" ] || cargo build -q -p veil-tests --bin m4-verify-balances 2>/dev/null
-"$VERIFY_BIN" \
-  "$KEYDIR/sender.json"    "$SENDER_ATA" "$LOGDIR/sender-final.bin"    474750000 \
-  "$KEYDIR/recipient.json" "$RECIP_ATA"  "$LOGDIR/recipient-final.bin" 125250000 \
+# ------------------------------------------- independent confidential proof --
+#
+# Every confidential amount below is DECRYPTED, not inferred from the public
+# side. The verifier lives outside the workspace because it must pin the exact
+# dependency family `spl-token-cli 5.6.1` uses — see tools/m4-balance-verifier.
+# It is built with its OWN lockfile (`--locked`) for the same reason.
+#
+# Expected amounts, in base units (6 dp):
+#   sender after deposit   600.000000 confidential ·  400.000000 public
+#   sender final           474.750000 confidential ·  400.000000 public
+#   recipient final        125.250000 confidential ·    0.000000 public
+#   total supply          1000.000000
+echo "→ building the confidential-balance verifier (own manifest + lockfile)"
+cargo build --release --locked --manifest-path tools/m4-balance-verifier/Cargo.toml \
+  >"$LOGDIR/verifier-build.log" 2>&1 || {
+    tail -20 "$LOGDIR/verifier-build.log"; die "verifier build failed"; }
+VERIFY_BIN="tools/m4-balance-verifier/target/release/m4-balance-verifier"
+[ -x "$VERIFY_BIN" ] || die "verifier binary missing at $VERIFY_BIN"
+
+MANIFEST="$LOGDIR/verify-manifest.tsv"
+{
+  printf 'MINT\t%s\t%s\n' "$LOGDIR/mint-final.bin" 1000000000
+  printf 'ACCOUNT\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    sender-after-deposit "$KEYDIR/sender.json"    "$SENDER_ATA" "$LOGDIR/sender-after-deposit.bin" 600000000 400000000
+  printf 'ACCOUNT\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    recipient-final      "$KEYDIR/recipient.json" "$RECIP_ATA"  "$LOGDIR/recipient-final.bin"      125250000 0
+  printf 'ACCOUNT\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    sender-final         "$KEYDIR/sender.json"    "$SENDER_ATA" "$LOGDIR/sender-final.bin"         474750000 400000000
+} > "$MANIFEST"
+
+echo "→ decrypting and reconciling every confidential balance"
+"$VERIFY_BIN" "$MANIFEST" --json "$LOGDIR/confidential-verify.json" \
   | tee "$LOGDIR/confidential-verify.txt"
+VERIFY_RC=${PIPESTATUS[0]}
+[ "$VERIFY_RC" -eq 0 ] || die "confidential balance verification FAILED (rc=$VERIFY_RC)"
 grep -q "ALL PASS" "$LOGDIR/confidential-verify.txt" || die "confidential balance verification FAILED"
+grep -q "FAIL" "$LOGDIR/confidential-verify.txt" && die "a confidential check reported FAIL"
 
-echo "→ verifying the post-deposit snapshot (sender should hold 600.000000)"
-"$VERIFY_BIN" \
-  "$KEYDIR/sender.json" "$SENDER_ATA" "$LOGDIR/sender-after-deposit.bin" 600000000 \
-  "$KEYDIR/sender.json" "$SENDER_ATA" "$LOGDIR/sender-after-deposit.bin" 600000000 \
-  | tee "$LOGDIR/confidential-verify-deposit.txt"
-grep -q "ALL PASS" "$LOGDIR/confidential-verify-deposit.txt" || die "post-deposit verification FAILED"
+# Cross-check the decrypted amounts against the public ledger. The confidential
+# legs must sum to the deposit, and the public legs must account for the rest.
+python3 - "$LOGDIR/confidential-verify.json" <<'PY' || die "reconciliation FAILED"
+import json, sys
+d = json.load(open(sys.argv[1]))
+acc = {a["label"]: a for a in d["accounts"]}
+dep  = acc["sender-after-deposit"]["confidential_available_aes"]
+snd  = acc["sender-final"]["confidential_available_aes"]
+rcp  = acc["recipient-final"]["confidential_available_aes"]
+pub  = acc["sender-final"]["public_balance"] + acc["recipient-final"]["public_balance"]
+assert d["total_supply"] == 1_000_000_000, d["total_supply"]
+assert dep == 600_000_000, dep
+assert snd + rcp == dep, (snd, rcp, dep)          # confidential side is conserved
+assert rcp == 125_250_000, rcp                    # the transferred amount
+assert pub + dep == d["total_supply"], (pub, dep) # public + confidential == supply
+for a in d["accounts"]:
+    assert a["confidential_available_aes"] == a["confidential_available_elgamal"]
+    assert a["elgamal_pubkey_matches_stored"] and not a["legacy_kdf_would_match"]
+    assert a["pending_lo_zero"] and a["pending_hi_zero"] and a["pending_counters_match"]
+print("RECONCILIATION OK: 600.000000 = 474.750000 + 125.250000; supply 1000.000000")
+PY
+
+# Sanitized public results only: labels, public addresses, plaintext amounts and
+# booleans. No key material of any kind reaches artifacts/.
+cp "$LOGDIR/confidential-verify.json" "$CONF_ART"
 
 python3 scripts/m4_collect.py "$URL" "$LOGDIR" "$ART" \
   "$MINT" "$SENDER_ATA" "$RECIP_ATA" "$VAL_VER" "$SPL_VER" "$SENDER" "$RECIPIENT" || die "measurement collection"
+
+# ---------------------------------------------- classification is a HARD gate --
+#
+# The measured shape of `spl-token transfer --confidential` is what the whole
+# Veil feasibility argument rests on, so it is asserted, not merely printed. If
+# the CLI's plan changes under us, this run fails rather than quietly reporting
+# different numbers.
+echo "→ asserting the measured transaction classification"
+python3 - "$ART" <<'PY' || die "transaction classification FAILED"
+import json, sys
+d = json.load(open(sys.argv[1]))
+t = d["totals"]
+assert t["transactions"] == 19, f"expected 19 lifecycle transactions, got {t['transactions']}"
+assert t["zk_invoking"] == 8, t["zk_invoking"]
+assert t["total_fee_lamports"] == 115_000, t["total_fee_lamports"]
+
+step9 = [x for x in d["transactions"] if x["logical_step"] == 9]
+assert len(step9) == 8, f"the confidential transfer is 8 transactions, got {len(step9)}"
+
+def agg(g):
+    return dict(
+        txs=len(g),
+        b=sum(x["serialized_bytes"] for x in g),
+        cu=sum(x["compute_units"] or 0 for x in g),
+        fee=sum(x["fee"] for x in g),
+        funded=sum(c["lamports"] for x in g for c in (x.get("accounts_created") or [])),
+        recovered=sum(c["lamports_reclaimed"] for x in g for c in (x.get("accounts_closed") or [])),
+        created=sum(len(x.get("accounts_created") or []) for x in g),
+        closed=sum(len(x.get("accounts_closed") or []) for x in g),
+    )
+
+# Ordered by slot: four preparation transactions, the transfer, three closes.
+# Cleanup runs AFTER the transfer and must never be charged to preparation.
+pre, final, post = agg(step9[:4]), agg(step9[4:5]), agg(step9[5:])
+assert pre     == dict(txs=4, b=3104, cu=223_250, fee=35_000, funded=8_539_920, recovered=0, created=3, closed=0), pre
+assert final   == dict(txs=1, b=538,  cu=14_708,  fee=5_000,  funded=0, recovered=0, created=0, closed=0), final
+assert post    == dict(txs=3, b=711,  cu=9_900,   fee=15_000, funded=0, recovered=8_539_920, created=0, closed=3), post
+assert pre["funded"] == post["recovered"], "proof-context rent is not fully recovered"
+
+f = step9[4]
+assert f["account_count"] == 8 and f["writable_count"] == 3, (f["account_count"], f["writable_count"])
+assert "ZkE1Gama1Proof11111111111111111111111111111" not in f["top_level_programs"]
+print("CLASSIFICATION OK: pre 4/3104B/223250CU · transfer 1/538B/14708CU · cleanup 3/711B/9900CU · rent 8539920 fully recovered")
+PY
 
 echo
 echo "════════ artifact: $ART ════════"

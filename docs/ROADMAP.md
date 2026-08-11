@@ -16,7 +16,7 @@ section beats a half-working confidential system that cannot be demonstrated.
 | **M1** Public DvP spine | Mock tokens, quote lifecycle, atomic two-leg settlement, conservation + replay + rollback tests | 🟢 **Core complete** (close_quote + expire_quote outstanding) |
 | **M2** Eligibility + lifecycle gate | Token-2022 bond, registry, transfer hook, approve/revoke/expire, substitution tests, full quote lifecycle, quarantine | ✅ **Complete** — 86 tests |
 | **M3** Quote integrity | Terms hash, nonce, domain separation, offchain signed RFQ, adversarial tests | ✅ **Complete** — 104 tests |
-| **M4** Confidential settlement | Confidential accounts, proofs, confidential cash leg, pending balances, invalid-proof tests | 🟡 **Phase A partial** — capability GO, lifecycle blocked on devnet faucet |
+| **M4** Confidential settlement | Confidential accounts, proofs, confidential cash leg, pending balances, invalid-proof tests | 🟡 **Phase A complete — GO**. Balances decrypted, contexts/replay/CPI measured, layout serialized. Phase B/C not started. 118 tests |
 | **M5** Product | Frontend, seed/demo scripts, receipts, attack lab, error handling | ⬜ |
 | **M6** Hardening and release | Full suite, fuzz/property tests, dependency + secret review, compute/size measurements, devnet deploy, docs, demo video | ⬜ |
 
@@ -201,19 +201,47 @@ their own tokens. See `docs/LIMITATIONS.md`.
 
 ---
 
-## M4 — Confidential settlement ⬜
+## M4 — Confidential settlement 🟡
 
 Highest-uncertainty milestone. Timeboxed — see R2/R3.
 
-- [x] Confirm ZK ElGamal availability on the chosen test cluster **first** — done,
-      see `docs/M4_FEASIBILITY.md`. Live on devnet; probe reproducible.
-- [ ] **BLOCKED:** devnet lifecycle spike — faucet IP rate-limited, wallet at 0 SOL
-- [ ] Confidential-transfer-enabled VUSD mint, configured token accounts
-- [ ] Client-side proof generation (`@solana/zk-sdk`)
-- [ ] Proof-context account lifecycle: create → verify → use → close
-- [ ] `settle_confidential_cash`
-- [ ] `apply_pending_balance` flow
-- [ ] Measure transaction size and compute; record in `docs/LIMITATIONS.md`
+### Phase A — feasibility ✅ **complete, GO** (2026-08-11)
+
+Full account in `docs/M4_FEASIBILITY.md` rev 5. Everything below was measured,
+not estimated; every figure has an artifact under `artifacts/`.
+
+- [x] ZK ElGamal availability confirmed by **invoking** the program
+- [x] Confidential-transfer VUSD mint, configured accounts, deposit, apply, transfer
+- [x] Whole lifecycle executed twice on clean, scoped local state — 19 transactions each
+- [x] **Confidential balances independently DECRYPTED**: 600.000000 / 474.750000 /
+      125.250000, supply 1000.000000, reconciled and cross-checked AES vs ElGamal.
+      Root cause of the previous blocker: `spl-token-cli 5.6.1` derives from the
+      `--owner` signer with a **hardcoded empty public seed**, not the
+      token-account address.
+- [x] Proof-context lifecycle: create → verify → **survive** → use → close, rent
+      fully recovered (8,539,920 lamports funded and reclaimed)
+- [x] Final transfer **constructed independently** of the CLI and accepted
+- [x] Replay rejected **before** closure (`ConfidentialTransferBalanceMismatch`)
+      and **after** (`IncorrectProgramId`); no balance moved either time
+- [x] **CPI works, including with a program-signed PDA as source authority** —
+      no delegate required, INV-14 untouched
+- [x] Realistic Veil settlement **serialized**: 944 B legacy / 701 B v0+ALT
+      against the 1,232 B cap; compute measured as a range, not a point
+- [x] Automated gates: 118 workspace tests + 17 in the isolated verifier
+
+### Phase B — privacy threat model ⬜ not started
+
+- [ ] What an observer, an auditor and the counterparty can infer from amounts,
+      timing and the public bond leg
+- [ ] **Custody of the vault's ElGamal/AES keys** — the open design question. A
+      PDA has no secret key and cannot derive confidential keys from a signature.
+
+### Phase C — implementation ⬜ not started
+
+- [ ] `settle_confidential`
+- [ ] Client-side proof generation and context preparation in the app
+- [ ] Explicit `SetComputeUnitLimit` on settlement (mandatory — see LIMITATIONS)
+- [ ] Address lookup table for the nine stable settlement accounts
 - [ ] Tests: invalid proof, proof for a different recipient, stale context account
 
 **Scope-reduction ladder** if blocked, in order:
@@ -257,7 +285,7 @@ Severity × likelihood. Reviewed at every milestone boundary.
 |---|---|---|---|---|---|
 | **R1** | Project path contains spaces (`PROJECTS /Veil DvP`), which breaks some Solana tooling | High | Med | **Tested at M0: `anchor build` and `cargo test` both work.** Watch for it in shell scripts — quote every path. | ✅ Retired |
 | **R2** | ZK ElGamal proof program unavailable on the chosen test cluster | High | Med | **Resolved 2026-08-10 by invocation probe**: live on devnet and in LiteSVM. The earlier "re-enabled per GitHub issue" claim was unverified and is corrected in `docs/M4_FEASIBILITY.md`. | ✅ Retired |
-| **R3** | Two confidential legs exceed transaction size / compute limits | Med | **High** | Expected. Fallback is already specified: public bond + confidential cash, constraint measured and documented. | 🟡 Open |
+| **R3** | Two confidential legs exceed transaction size / compute limits | Med | **High** | **Measured 2026-08-11.** The target rung — public bond + confidential cash — fits: 944 B legacy, 701 B with an ALT, against 1,232 B. Compute is a range (86k–176k for the bond leg alone) and needs an explicit `SetComputeUnitLimit`. Two *confidential* legs remain untested and out of scope. | 🟢 Mitigated for the target rung |
 | **R4** | Anchor 1.x is young; sparse documentation and examples, most tutorials target 0.30/0.31 | Med | High | Read the generated template and crate sources rather than blogs. Already burned us once (`solana_program::hash`). | 🟡 Open |
 | **R5** | Transfer hook interacts badly with confidential transfers on the same trade | Med | Med | Deliberate design split: hook on the bond, confidentiality on the cash. They never apply to the same mint. | 🟢 Mitigated by design |
 | **R6** | Scope creep sinks the deadline | High | Med | Milestone gates. M1 is protected. Confidentiality has a three-rung scope-reduction ladder. | 🟡 Open |

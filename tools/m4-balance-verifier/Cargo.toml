@@ -16,6 +16,10 @@ solana-keypair = "3"
 solana-pubkey = "3"
 solana-signer = "3"
 
+[lib]
+name = "m4_balance_verifier"
+path = "src/lib.rs"
+
 [[bin]]
 name = "m4-balance-verifier"
 path = "src/main.rs"

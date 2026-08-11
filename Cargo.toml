@@ -5,7 +5,20 @@ members = ["programs/*", "tests"]
 # spl-token-2022-interface 3.0.0) in order to decrypt what that CLI wrote.
 # Pulling those into the workspace would silently upgrade the settlement
 # programs' on-chain dependencies, which must stay on the Anchor 1.1.2 family.
-exclude = ["tools/m4-balance-verifier"]
+#
+# `tools/m4-context-probe` is excluded for the same reason, and additionally
+# because it pulls the full Agave RPC client (`solana-rpc-client 4.x`), which
+# has no business in the on-chain build graph.
+#
+# `tools/m4-cpi-spike` is a throwaway on-chain program for the CPI feasibility
+# question. It is excluded so `anchor build` never sees it: the deployed Veil
+# programs are exactly the two under `programs/`, and a spike must not be able
+# to change that.
+exclude = [
+    "tools/m4-balance-verifier",
+    "tools/m4-context-probe",
+    "tools/m4-cpi-spike",
+]
 resolver = "2"
 
 [workspace.package]

@@ -1,0 +1,47 @@
+[package]
+name = "m4-context-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# INSTRUCTION CONSTRUCTION uses the dependency set `spl-token-cli 5.6.1`
+# declares, so the transfer this probe builds is comparable with the one the CLI
+# builds. Caret ranges, not `=` pins: the CLI declares carets, and pinning
+# differently would resolve a different graph than the binary being reproduced.
+[dependencies]
+solana-zk-sdk = "7.0.1"
+solana-zk-sdk-pod = "0.1.2"
+solana-zk-elgamal-proof-interface = "0.1.2"
+spl-token-2022-interface = "3.0.0"
+spl-token-confidential-transfer-proof-generation = "0.6.0"
+spl-token-confidential-transfer-proof-extraction = "0.6.0"
+solana-keypair = "3"
+solana-signer = "3"
+solana-address = { version = "2.6", features = ["curve25519", "std"] }
+solana-hash = "3"
+solana-instruction = "3"
+solana-message = { version = "3", features = ["bincode"] }
+solana-transaction = { version = "3", features = ["bincode", "serde"] }
+solana-system-interface = { version = "3.2", features = ["bincode"] }
+
+# TRANSPORT ONLY. RPC is deliberately NOT `solana-rpc-client`: that crate drags
+# in `solana-transaction-status-client-types`, which cannot be resolved
+# alongside the `solana-transaction 3.x` the CLI's instruction crates need. The
+# transport has no bearing on what the constructed instruction contains, so it
+# is a thin JSON-RPC layer over `curl` instead. No cryptography here.
+serde_json = "1"
+bincode = "1.3"
+base64 = "0.22"
+bytemuck = "1"
+
+[lib]
+name = "m4_context_probe"
+path = "src/lib.rs"
+
+[[bin]]
+name = "m4-context-probe"
+path = "src/main.rs"
+
+[[bin]]
+name = "m4-cpi-probe"
+path = "src/bin/cpi_probe.rs"

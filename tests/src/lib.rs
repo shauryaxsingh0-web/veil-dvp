@@ -174,6 +174,34 @@ impl TestEnv {
         self.svm.send_transaction(tx).map(|_| ()).map_err(Box::new)
     }
 
+    /// As [`TestEnv::send`], but returns the success metadata so a test can read
+    /// `compute_units_consumed`.
+    ///
+    /// Added for the M4 headroom work: projecting whether a confidential cash
+    /// leg fits alongside the hooked bond leg requires the bond leg's *measured*
+    /// compute cost, not an estimate.
+    pub fn send_metered(
+        &mut self,
+        ixs: &[Instruction],
+        payer: &Keypair,
+        extra_signers: &[&Keypair],
+    ) -> Result<litesvm::types::TransactionMetadata, Box<FailedTransactionMetadata>> {
+        self.svm.expire_blockhash();
+        let blockhash = self.svm.latest_blockhash();
+        let msg = Message::new_with_blockhash(ixs, Some(&payer.pubkey()), &blockhash);
+
+        let mut signers: Vec<&Keypair> = vec![payer];
+        for candidate in extra_signers {
+            if !signers.iter().any(|s| s.pubkey() == candidate.pubkey()) {
+                signers.push(candidate);
+            }
+        }
+
+        let tx = VersionedTransaction::try_new(VersionedMessage::Legacy(msg), &signers)
+            .expect("failed to sign transaction");
+        self.svm.send_transaction(tx).map_err(Box::new)
+    }
+
     // -- Mock asset construction ------------------------------------------
     //
     // Everything created here is a mock for a test cluster. No extensions are

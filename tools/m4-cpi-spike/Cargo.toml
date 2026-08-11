@@ -1,0 +1,34 @@
+[package]
+name = "m4-cpi-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# A throwaway on-chain program used ONLY to answer one question: can a program
+# invoke the Token-2022 confidential `Transfer` by CPI, with a PDA it controls
+# as the source authority?
+#
+# It is deliberately NOT `veil-settlement` and NOT in the Anchor workspace. The
+# M1–M3 programs must not be touched to run a feasibility spike.
+[dependencies]
+solana-program-entrypoint = "3"
+solana-account-info = "3"
+solana-instruction = { version = "3", features = ["std"] }
+solana-cpi = "3"
+solana-address = "2.6"
+solana-program-error = "3"
+solana-msg = "3"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "m4_cpi_spike"
+
+# The `entrypoint!` macro expands to `cfg`s that only exist under the SBF
+# target (`target_os = "solana"`, and the custom-heap/custom-panic opt-outs).
+# Declaring them expected keeps `cargo clippy` clean on the host without
+# blanket-allowing unexpected cfgs.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = [
+    'cfg(target_os, values("solana"))',
+    'cfg(feature, values("custom-heap", "custom-panic"))',
+] }

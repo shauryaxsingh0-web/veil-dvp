@@ -4566,6 +4566,7 @@ name = "veil-tests"
 version = "0.1.0"
 dependencies = [
  "anchor-lang",
+ "bincode",
  "eligibility-hook",
  "litesvm",
  "solana-keypair",
@@ -4574,7 +4575,6 @@ dependencies = [
  "solana-sdk-ids",
  "solana-signer",
  "solana-transaction",
- "solana-zk-sdk",
  "spl-associated-token-account-interface",
  "spl-token-2022-interface",
  "spl-transfer-hook-interface",

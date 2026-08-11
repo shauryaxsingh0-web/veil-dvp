@@ -19,10 +19,16 @@ solana-signer = { workspace = true }
 solana-message = { workspace = true }
 solana-transaction = { workspace = true }
 spl-token-2022-interface = { workspace = true }
-# Official key derivation + AES/ElGamal decryption for independent confidential
-# balance verification. No custom cryptography anywhere in this repo.
-solana-zk-sdk = "4.0.0"
+# NOTE: confidential *decryption* deliberately does NOT live in this crate. It
+# needs `solana-zk-sdk 7.0.1` / `spl-token-2022-interface 3.0.0` to match
+# `spl-token-cli 5.6.1`, and the on-chain programs must stay on the Anchor 1.1.2
+# family. It lives in `tools/m4-balance-verifier`, outside the workspace, with
+# its own lockfile. What this crate tests is the committed *artifacts*.
 solana-pubkey = "3"
+# Transaction serialisation for the M4 headroom measurement: the question
+# "does the confidential cash leg fit alongside the bond leg" is only answerable
+# by serialising a real transaction and counting the bytes.
+bincode = "1.3"
 spl-transfer-hook-interface = { workspace = true }
 solana-sdk-ids = { workspace = true }
 spl-associated-token-account-interface = { workspace = true }
@@ -87,6 +93,10 @@ path = "adversarial/rfq.rs"
 name = "confidential_zk_probe"
 path = "confidential/zk_probe.rs"
 
-[[bin]]
-name = "m4-verify-balances"
-path = "src/bin/m4_verify_balances.rs"
+[[test]]
+name = "confidential_artifacts"
+path = "confidential/artifacts.rs"
+
+[[test]]
+name = "confidential_layout"
+path = "confidential/layout.rs"

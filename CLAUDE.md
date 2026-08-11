@@ -17,9 +17,21 @@ system for tokenized financial assets on Solana.
 **Educational devnet prototype for a Solana Hacker House London application.
 Deadline 2026-08-31. Unaudited. Mock assets only. Never mainnet.**
 
-**Current milestone: M4 — confidential settlement.** M0–M3 complete (see
-`docs/ROADMAP.md`). **104 tests passing**, fmt and clippy clean, verified against
-a fully clean SBF rebuild. Known gaps: `docs/LIMITATIONS.md`.
+**Current milestone: M4 — confidential settlement.** M0–M3 complete, and **M4
+Phase A (feasibility) is complete with a GO** (see `docs/ROADMAP.md` and
+`docs/M4_FEASIBILITY.md`). **118 workspace tests passing**, plus **17** in the
+out-of-workspace confidential-balance verifier. fmt and clippy clean across all
+four crates; `anchor build` emits zero warnings. Known gaps:
+`docs/LIMITATIONS.md`.
+
+Phase A proved, by measurement: the confidential balances **decrypt** and
+reconcile; proof contexts **survive** between preparation and settlement; the
+final transfer can be built **independently** of `spl-token`; replay is rejected
+both before and after context closure; the transfer works **by CPI with a
+program-signed PDA authority** (so `INV-14` needs no weakening); and a realistic
+Veil settlement **serializes** to 944 B legacy / 701 B v0+ALT against the 1,232 B
+cap. Phase B (privacy threat model) and Phase C (implementation) are **not
+started** — `settle_confidential` does not exist.
 
 ---
 
@@ -71,6 +83,28 @@ cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings
 
 ```bash
 anchor keys list                  # program IDs from target/deploy keypairs
+```
+
+M4 Phase A evidence — each starts and stops its own isolated validator on its own
+ports and ledger, and each fails loudly rather than reporting different numbers:
+
+```bash
+bash scripts/run-m4-confidential-lifecycle.sh   # lifecycle + decrypt + classify
+```
+
+```bash
+bash scripts/run-m4-context-replay.sh           # context survival + replay
+```
+
+```bash
+bash scripts/run-m4-cpi-spike.sh                # CPI + PDA-authority feasibility
+```
+
+The confidential-balance verifier is **outside** the workspace and has its own
+lockfile, because it must pin the family `spl-token-cli 5.6.1` uses:
+
+```bash
+cargo test --locked --manifest-path tools/m4-balance-verifier/Cargo.toml
 ```
 
 **Program IDs** (same on localnet and devnet):
@@ -149,6 +183,12 @@ Escrow vaults, not delegates — see `docs/ARCHITECTURE.md` §5.
 | `cargo check` catches everything `anchor build` does | **No.** The `#[program]` macro gates (e.g. `init_if_needed` requiring its feature) only fire under `anchor build`. Always build before believing a green check. |
 | LiteSVM re-uses a blockhash safely | A byte-identical transaction gets a byte-identical signature and is rejected as `AlreadyProcessed` before reaching the program. `TestEnv::send` advances the blockhash every call. |
 | `anchor build` warns about LTO / dual crate types / undefined syscalls | **Not in this repo.** A fully clean SBF rebuild emits zero warnings — see `docs/ROADMAP.md` "Build-warning investigation". |
+| `spl-token-cli` derives confidential keys from the token-account address | **No.** It derives from the **`--owner` signer** with a **hardcoded empty public seed** — `derive_confidential_keys(&*owner_signer, b"")`, at `src/command.rs:4193,4866,4952,4994`. The SDK enforces no convention, so it must be read off the writing client. This wrongly-assumed seed cost two failed attempts. |
+| `solana-zk-sdk`'s `new_from_signer` is the current KDF | **No.** There was a migration. 4.0.0 used a non-standard `Truncate-128(SHA3-512(..))`; in 7.0.1 those are renamed `*_new_from_signer_legacy` and deprecated, and current derivation is **HKDF-SHA512** via `encryption::derivation::derive_confidential_keys`. Both the KDF *and* the seed had to be right. |
+| `cargo build-sbf` output loads on a 4.x validator | **No.** It defaults to `--arch v0`, and Agave 4.1.2 refuses it: *"Detected sbpf_version required by the executable which are not enabled"*. Needs `--arch v3` — and the 3.1.10 platform-tools have no `sbpfv3` target, so it needs the **4.1.2** toolchain. Applies to any future devnet deploy. |
+| An ATA is ready for `ConfigureAccount` | **No.** It is created at base size and `ConfigureAccount` returns `InvalidAccountData` until a `Reallocate` adds room for the confidential-transfer extension. The CLI does this silently as its first transaction. |
+| A proof context is consumed by the transfer that uses it | **No.** It is passed **read-only, non-signer**, and is byte-identical afterwards. Replay is stopped by the *source state* (`ConfidentialTransferBalanceMismatch`), not by context lifetime. |
+| `settle_public` has a fixed compute cost | **No.** 86,413–176,382 CU measured, driven by `find_program_address` bump misses across six PDAs. See `docs/LIMITATIONS.md`. |
 
 Most Solana tutorials predating ~April 2026 will not compile against this stack.
 Read generated templates and crate sources instead.
