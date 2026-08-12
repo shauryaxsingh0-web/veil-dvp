@@ -4,18 +4,17 @@
  * **Not yet wired to a validator, and it says so on every call.**
  *
  * This is the honest shape of the thing rather than a stub that returns
- * plausible data. Every method returns `unavailable` with a message the UI
- * shows verbatim, so the difference between "connected to the local validator"
- * and "not connected" is visible in the product instead of hidden behind
- * fixtures. Returning demo data from here would be exactly the leak the adapter
- * boundary exists to prevent.
+ * plausible data. Read methods return empty and write methods return
+ * `unavailable` with a message the UI shows verbatim, so the difference between
+ * "connected to the local validator" and "not connected" is visible in the
+ * product instead of hidden behind fixtures. Returning demo data from here would
+ * be exactly the leak the adapter boundary exists to prevent.
  *
  * ## What connecting it requires
  *
  * The programs are deployed and driven end to end today by
  * `scripts/run-m4-integrated-settlement.sh`, whose harness
- * (`tests/src/bin/integrated.rs`) is the reference for every call below. The
- * work to make this live is:
+ * (`tests/src/bin/integrated.rs`) is the reference for every settlement call:
  *
  *  1. A JSON-RPC client against `http://127.0.0.1:8981` (the port that script
  *     uses), reading accounts and submitting transactions.
@@ -27,16 +26,28 @@
  *     inferred. See `CLAUDE.md`.
  *  4. A wallet adapter for signing.
  *
- * Item 3 is why this is not a weekend of plumbing, and why the demo adapter
- * exists rather than a half-connected real one.
+ * ## Discovery will never come from here
+ *
+ * Listings and buy requests are a noticeboard, not protocol state. The
+ * settlement programs have no discovery model at all, so a real adapter would
+ * need a separate off-chain service. Until one exists these methods return
+ * empty rather than pretending — which is why the market is labelled `Demo`.
  */
 
 import type {
   Asset,
+  Bond,
+  BuyRequest,
+  DashboardSummary,
   ParticipantCheck,
+  PortfolioSummary,
+  SearchResult,
+  SellListing,
   Settlement,
+  SettlementActivity,
   SettlementDraft,
   TokenAmount,
+  UserAction,
 } from "@/lib/domain";
 import type {
   AdapterError,
@@ -53,17 +64,25 @@ const NOT_CONNECTED: AdapterError = {
     "Browser proof generation requires solana-zk-sdk 7.0.1 compiled to WebAssembly; the version the programs are pinned to cannot produce proofs the ZK ElGamal Proof program accepts. Until that is built, this adapter reports unavailable rather than returning example data.",
 };
 
-function unavailable<T>(): Result<T> {
-  return { ok: false, error: NOT_CONNECTED };
+const NO_DISCOVERY: AdapterError = {
+  code: "unavailable",
+  message:
+    "Discovery is not available from the local validator. The settlement programs have no listings or requests — that would need a separate service.",
+  detail:
+    "Listings and buy requests are a noticeboard, not protocol state. Nothing on chain records them, so a real adapter cannot invent them.",
+};
+
+function unavailable<T>(error: AdapterError = NOT_CONNECTED): Result<T> {
+  return { ok: false, error };
 }
 
-export class LocalnetAdapter implements VeilAdapter {
-  readonly source = "localnet" as const;
+export class LocalValidatorAdapter implements VeilAdapter {
+  readonly source = "local-validator" as const;
 
   async network(): Promise<NetworkStatus> {
     return {
       label: "Local validator",
-      kind: "localnet",
+      kind: "local-validator",
       connected: false,
       note: "Not connected in this build. The programs run today via scripts/run-m4-integrated-settlement.sh.",
       paused: false,
@@ -77,6 +96,10 @@ export class LocalnetAdapter implements VeilAdapter {
   }
 
   async listAssets(): Promise<readonly Asset[]> {
+    return [];
+  }
+
+  async listBonds(): Promise<readonly Bond[]> {
     return [];
   }
 
@@ -106,5 +129,61 @@ export class LocalnetAdapter implements VeilAdapter {
 
   async attemptUnderpayment(): Promise<Result<never>> {
     return unavailable();
+  }
+
+  /* ------------------------------------------------------- discovery -- */
+
+  async listSellListings(): Promise<readonly SellListing[]> {
+    return [];
+  }
+
+  async listBuyRequests(): Promise<readonly BuyRequest[]> {
+    return [];
+  }
+
+  async getSellListing(): Promise<SellListing | undefined> {
+    return undefined;
+  }
+
+  async getBuyRequest(): Promise<BuyRequest | undefined> {
+    return undefined;
+  }
+
+  async createSellListing(): Promise<Result<{ id: string }>> {
+    return unavailable(NO_DISCOVERY);
+  }
+
+  async createBuyRequest(): Promise<Result<{ id: string }>> {
+    return unavailable(NO_DISCOVERY);
+  }
+
+  async requestTerms(): Promise<Result<{ id: string }>> {
+    return unavailable(NO_DISCOVERY);
+  }
+
+  async respondToRequest(): Promise<Result<{ id: string }>> {
+    return unavailable(NO_DISCOVERY);
+  }
+
+  /* --------------------------------------------- dashboard and search -- */
+
+  async search(): Promise<readonly SearchResult[]> {
+    return [];
+  }
+
+  async portfolio(): Promise<PortfolioSummary> {
+    return { holdings: [], cash: [], source: "local-validator" };
+  }
+
+  async activity(): Promise<readonly SettlementActivity[]> {
+    return [];
+  }
+
+  async actionsNeedingYou(): Promise<readonly UserAction[]> {
+    return [];
+  }
+
+  async dashboardSummary(): Promise<DashboardSummary> {
+    return { activeSettlements: 0, awaitingYou: 0, completedThisMonth: 0, bondsHeld: 0 };
   }
 }

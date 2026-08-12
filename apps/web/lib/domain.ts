@@ -10,8 +10,15 @@
  * against each other rather than guessed at.
  */
 
-/** Where a value on screen came from. There is no unlabelled third option. */
-export type DataSource = "demo" | "localnet";
+/**
+ * Where a value on screen came from. Every value carries one, and the UI shows
+ * it — there is no unlabelled state.
+ *
+ * `public-cluster` is declared but not produced by any adapter yet. It exists so
+ * that adding devnet later is a new adapter rather than a change to every
+ * component that renders a source.
+ */
+export type DataSource = "demo" | "local-validator" | "public-cluster";
 
 /**
  * A token amount in base units, with the decimals needed to render it.
@@ -255,4 +262,236 @@ export interface SettlementDraft {
 export interface FieldError {
   readonly field: keyof SettlementDraft;
   readonly message: string;
+}
+
+/* ======================================================================== */
+/* Discovery                                                                */
+/* ======================================================================== */
+/*
+ * Veil is not an exchange, an order book or a matching engine. Discovery is a
+ * noticeboard: an institution says what it holds and would sell, or what it
+ * wants to buy, and the two sides then agree terms privately. Nothing here
+ * executes, and nothing here is a price.
+ *
+ * Discovery records are NOT on chain. The settlement programs have no discovery
+ * model, so these live entirely in the adapter and are labelled accordingly.
+ * Claiming otherwise would be the single most misleading thing this product
+ * could do.
+ */
+
+export type InstrumentType =
+  "government" | "supranational" | "corporate" | "covered" | "municipal";
+
+export const INSTRUMENT_LABEL: Record<InstrumentType, string> = {
+  government: "Government",
+  supranational: "Supranational",
+  corporate: "Corporate",
+  covered: "Covered bond",
+  municipal: "Municipal",
+};
+
+/** A bond that can be listed, requested or held. */
+export interface Bond {
+  readonly id: string;
+  /** The on-chain mint, when one exists for this mock instrument. */
+  readonly mint: string;
+  readonly name: string;
+  readonly issuer: string;
+  /** A mock ISIN-shaped identifier. Not a real security identifier. */
+  readonly identifier: string;
+  readonly instrumentType: InstrumentType;
+  readonly currency: string;
+  /** Annual coupon as a percentage, e.g. 4.25. */
+  readonly couponPercent: number;
+  /** ISO date, e.g. "2035-06-07". */
+  readonly maturity: string;
+  readonly decimals: number;
+  readonly symbol: string;
+}
+
+/** Whether the viewer may take part in a trade of this instrument. */
+export type EligibilityState = "approved" | "not-approved" | "expired" | "pending";
+
+export const ELIGIBILITY_LABEL: Record<EligibilityState, string> = {
+  approved: "You are approved",
+  "not-approved": "You are not approved",
+  expired: "Your approval has expired",
+  pending: "Approval pending",
+};
+
+/** An institution offering bonds it holds. */
+export interface SellListing {
+  readonly id: string;
+  readonly kind: "sell";
+  readonly bond: Bond;
+  readonly seller: Party;
+  /** Base units available in total. */
+  readonly quantityAvailable: TokenAmount;
+  /** Smallest parcel the seller will trade. */
+  readonly minimumQuantity: TokenAmount;
+  readonly yourEligibility: EligibilityState;
+  /** Unix seconds. */
+  readonly expiresAt: number;
+  /**
+   * Whether the seller has everything in place to settle immediately.
+   * Deliberately not a price: payment terms are agreed privately.
+   */
+  readonly settlementReady: boolean;
+  readonly paymentPreference: "protected" | "public";
+  readonly source: DataSource;
+  /** True when the signed-in institution owns this listing. */
+  readonly isYours: boolean;
+}
+
+/** An institution asking for bonds it wants to buy. */
+export interface BuyRequest {
+  readonly id: string;
+  readonly kind: "buy";
+  /** A specific bond when known, otherwise the shape of what is wanted. */
+  readonly bond?: Bond;
+  readonly wantedIssuer: string;
+  readonly instrumentType: InstrumentType;
+  readonly currency: string;
+  /** Inclusive ISO-date range the buyer will accept. */
+  readonly maturityFrom: string;
+  readonly maturityTo: string;
+  readonly quantityWanted: TokenAmount;
+  readonly buyer: Party;
+  readonly yourEligibility: EligibilityState;
+  readonly expiresAt: number;
+  readonly paymentPreference: "protected" | "public";
+  readonly source: DataSource;
+  readonly isYours: boolean;
+}
+
+export type MarketListing = SellListing | BuyRequest;
+
+export function isSellListing(listing: MarketListing): listing is SellListing {
+  return listing.kind === "sell";
+}
+
+/** What the market page filters on. Every field is optional and additive. */
+export interface MarketFilters {
+  readonly side: "sell" | "buy";
+  readonly query: string;
+  readonly currency: string | "any";
+  readonly instrumentType: InstrumentType | "any";
+  readonly issuer: string | "any";
+  readonly maturityFrom: string;
+  readonly maturityTo: string;
+  readonly couponMin: string;
+  readonly couponMax: string;
+  readonly quantityMin: string;
+  readonly eligibleOnly: boolean;
+  readonly expiringSoon: boolean;
+}
+
+export const EMPTY_MARKET_FILTERS: MarketFilters = {
+  side: "sell",
+  query: "",
+  currency: "any",
+  instrumentType: "any",
+  issuer: "any",
+  maturityFrom: "",
+  maturityTo: "",
+  couponMin: "",
+  couponMax: "",
+  quantityMin: "",
+  eligibleOnly: false,
+  expiringSoon: false,
+};
+
+/* ======================================================================== */
+/* Global search                                                            */
+/* ======================================================================== */
+
+export type SearchResultKind = "bond" | "sell" | "buy" | "settlement" | "page";
+
+export interface SearchResult {
+  readonly id: string;
+  readonly kind: SearchResultKind;
+  readonly title: string;
+  /** One line of context. NEVER a confidential amount. */
+  readonly subtitle: string;
+  readonly href: string;
+  readonly source?: DataSource;
+}
+
+/* ======================================================================== */
+/* Portfolio                                                                */
+/* ======================================================================== */
+
+/** How much of a holding is free to trade, and how much is committed. */
+export interface BondHolding {
+  readonly bond: Bond;
+  /** Free to sell right now. */
+  readonly available: TokenAmount;
+  /** Committed to a settlement that has not completed. */
+  readonly reserved: TokenAmount;
+  /** Bought, but the exchange has not completed yet. */
+  readonly pendingReceipt: TokenAmount;
+  readonly yourEligibility: EligibilityState;
+}
+
+export interface CashPosition {
+  readonly asset: Asset;
+  readonly available: TokenAmount;
+  readonly reserved: TokenAmount;
+  /**
+   * Held confidentially in a secure trade account. The plaintext is absent by
+   * default and only obtainable through an explicit local reveal.
+   */
+  readonly protected: ProtectedAmount;
+}
+
+export interface PortfolioSummary {
+  readonly holdings: readonly BondHolding[];
+  readonly cash: readonly CashPosition[];
+  readonly source: DataSource;
+}
+
+/* ======================================================================== */
+/* Activity and actions                                                     */
+/* ======================================================================== */
+
+export type ActivityKind =
+  | "settlement-created"
+  | "terms-requested"
+  | "buyer-confirmed"
+  | "funds-reserved"
+  | "payment-verified"
+  | "exchange-completed"
+  | "funds-returned"
+  | "listing-created"
+  | "request-created";
+
+export interface SettlementActivity {
+  readonly id: string;
+  readonly kind: ActivityKind;
+  /** Already plain language; components render it verbatim. */
+  readonly title: string;
+  readonly detail: string;
+  readonly at: number;
+  /** Where to go to act on or inspect this. Always a real route. */
+  readonly href: string;
+  readonly source: DataSource;
+}
+
+/** Something waiting on the signed-in institution. */
+export interface UserAction {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  /** Exactly one primary action per item. */
+  readonly actionLabel: string;
+  readonly href: string;
+  readonly urgency: "normal" | "soon" | "urgent";
+  readonly source: DataSource;
+}
+
+export interface DashboardSummary {
+  readonly activeSettlements: number;
+  readonly awaitingYou: number;
+  readonly completedThisMonth: number;
+  readonly bondsHeld: number;
 }

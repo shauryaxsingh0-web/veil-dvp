@@ -37,6 +37,33 @@ interface Step {
 
 const STEPS: readonly Step[] = [
   {
+    id: "list",
+    heading: "The seller lists a bond",
+    plain:
+      "A dealer holding 100 mock treasury notes offers them on the market. The listing says what the bond is and how much is available — never a price.",
+    result: "100 GILT-35 discoverable by approved institutions.",
+    evidence:
+      "Discovery is a noticeboard held by this application. It is not on a blockchain: the settlement programs have no listing model at all.",
+  },
+  {
+    id: "find",
+    heading: "A buyer finds it",
+    plain:
+      "An asset manager searches for the issuer and opens the opportunity. They can see the bond, the quantity and whether they are allowed to hold it.",
+    result: "Opportunity opened. Participant checks show the buyer is approved.",
+    evidence:
+      "Eligibility is read from the Participant record the eligibility-hook program keeps for this mint.",
+  },
+  {
+    id: "terms",
+    heading: "The buyer requests private terms",
+    plain:
+      "They ask the seller for terms on the quantity they want. The payment is agreed between the two of them, off the record.",
+    result: "Terms requested for 100 GILT-35. Payment agreed privately at 95,000.",
+    evidence:
+      "No price is published at any point. The agreed amount only ever exists as an encrypted commitment inside the settlement.",
+  },
+  {
     id: "create",
     heading: "The seller creates a settlement",
     plain:

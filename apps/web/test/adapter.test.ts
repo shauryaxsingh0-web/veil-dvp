@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DemoAdapter } from "@/lib/adapter/demo";
-import { LocalnetAdapter } from "@/lib/adapter/localnet";
+import { LocalValidatorAdapter } from "@/lib/adapter/localnet";
 
 describe("the demo adapter", () => {
   it("labels itself as demo, never as a validator", async () => {
@@ -68,10 +68,10 @@ describe("the demo adapter", () => {
   });
 });
 
-describe("the localnet adapter", () => {
+describe("the local-validator adapter", () => {
   it("reports itself unavailable rather than returning demo data", async () => {
-    const adapter = new LocalnetAdapter();
-    expect(adapter.source).toBe("localnet");
+    const adapter = new LocalValidatorAdapter();
+    expect(adapter.source).toBe("local-validator");
     expect(await adapter.listSettlements()).toHaveLength(0);
 
     const created = await adapter.createSettlement({
@@ -88,7 +88,7 @@ describe("the localnet adapter", () => {
   });
 
   it("says it is not connected", async () => {
-    const network = await new LocalnetAdapter().network();
+    const network = await new LocalValidatorAdapter().network();
     expect(network.connected).toBe(false);
   });
 });

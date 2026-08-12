@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdvancedDetails } from "./AdvancedDetails";
 import { PaymentReveal } from "./PaymentReveal";
+import { SettlementActions } from "./SettlementActions";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { DataList, DataRow } from "@/components/ui/DataList";
@@ -63,22 +64,16 @@ export default async function SettlementPage({
         )}
       </div>
 
-      {/* ---- One primary action, one recovery action ------------------- */}
-      {settlement.nextAction && settlement.nextAction.who === "you" ? (
-        <Card variant="accent">
-          <div className="stack-5">
-            <p className="subheading">{settlement.nextAction.label}</p>
-            <p>{settlement.nextAction.description}</p>
-            <div className="form-actions">
-              <Link href={`/demo`} className="btn btn--primary btn--lg">
-                {settlement.nextAction.label}
-              </Link>
-              <Link href="/" className="btn btn--quiet">
-                Not now
-              </Link>
-            </div>
-          </div>
-        </Card>
+      {/* ---- One primary action, and it performs the step ---------------- */}
+      {settlement.nextAction?.who === "you" ? (
+        <SettlementActions settlement={settlement} />
+      ) : null}
+
+      {settlement.nextAction?.who === "other-party" ? (
+        <Note tone="info">
+          <strong>{settlement.nextAction.label}.</strong>{" "}
+          {settlement.nextAction.description}
+        </Note>
       ) : null}
 
       {finished ? (
@@ -95,6 +90,9 @@ export default async function SettlementPage({
                 className="btn btn--primary btn--lg"
               >
                 View receipt
+              </Link>
+              <Link href="/settlements" className="btn btn--secondary">
+                Back to settlements
               </Link>
             </div>
           </div>

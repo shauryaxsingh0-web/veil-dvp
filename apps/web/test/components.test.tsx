@@ -84,7 +84,7 @@ describe("source labelling", () => {
   });
 
   it("says local validator for a real one", () => {
-    render(<SourceLabel source="localnet" />);
+    render(<SourceLabel source="local-validator" />);
     expect(screen.getByText("Local validator")).toBeInTheDocument();
   });
 });

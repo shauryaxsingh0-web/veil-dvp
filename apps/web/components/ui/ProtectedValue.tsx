@@ -23,10 +23,13 @@ export function ProtectedValue({
   onReveal,
   label = "Payment amount",
   canReveal = true,
+  unavailableNote = "Only the parties can reveal this",
 }: {
   readonly onReveal: () => Promise<TokenAmount | undefined>;
   readonly label?: string;
   readonly canReveal?: boolean;
+  /** Shown in place of the reveal control when `canReveal` is false. */
+  readonly unavailableNote?: string;
 }) {
   const [value, setValue] = useState<TokenAmount | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -77,7 +80,7 @@ export function ProtectedValue({
           Reveal privately
         </Button>
       ) : (
-        <span className="meta">Only the parties can reveal this</span>
+        <span className="meta">{unavailableNote}</span>
       )}
       {failed ? (
         <span className="field__error" role="alert">

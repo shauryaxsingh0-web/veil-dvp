@@ -3,21 +3,23 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { GlobalSearch } from "@/components/shell/GlobalSearch";
 import type { NetworkStatus } from "@/lib/adapter/types";
 
 const LINKS = [
   { href: "/", label: "Home" },
-  { href: "/settlements/new", label: "Create settlement" },
-  { href: "/security", label: "How it protects you" },
-  { href: "/demo", label: "Guided demo" },
+  { href: "/market", label: "Market" },
+  { href: "/settlements", label: "Settlements" },
+  { href: "/assets", label: "My assets" },
+  { href: "/how-it-works", label: "How it works" },
 ] as const;
 
 /**
  * The application shell.
  *
- * Four links and a network indicator. Deliberately not a workspace chrome with
- * a sidebar, a command palette and a notification tray — the product has one
- * primary job and the navigation should say so.
+ * Five destinations and a search field. Compliance and the technical evidence
+ * are deliberately NOT here — they are reached from the settlement they belong
+ * to, which is where someone actually wants them.
  */
 export function TopBar({ network }: { readonly network: NetworkStatus }) {
   const pathname = usePathname();
@@ -49,6 +51,8 @@ export function TopBar({ network }: { readonly network: NetworkStatus }) {
           ))}
         </nav>
 
+        <GlobalSearch variant="desktop" />
+
         <div className="topbar__end">
           <NetworkIndicator network={network} />
           <button
@@ -63,6 +67,10 @@ export function TopBar({ network }: { readonly network: NetworkStatus }) {
         </div>
       </div>
 
+      {/* On a phone the search field sits under the header rather than inside
+          it, where it would be too narrow to type into. */}
+      <GlobalSearch variant="mobile" />
+
       <nav id="mobile-nav" className="nav nav--mobile" data-open={open} aria-label="Main">
         {LINKS.map((link) => (
           <Link
@@ -70,6 +78,8 @@ export function TopBar({ network }: { readonly network: NetworkStatus }) {
             href={link.href}
             className="nav__link"
             aria-current={isCurrent(link.href) ? "page" : undefined}
+            // Closes as part of the navigation itself rather than in an effect
+            // reacting to the route having already changed.
             onClick={() => setOpen(false)}
           >
             {link.label}
