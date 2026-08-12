@@ -252,7 +252,7 @@ pub fn handle_settle_confidential<'info>(
     });
     require!(recomputed == quote.terms_hash, VeilError::TermsHashMismatch);
 
-    // ================= INV-21: bind every proof to THIS transfer =============
+    // ================= INV-12: bind every proof to THIS transfer =============
     //
     // Token-2022 re-checks all of this itself. Doing it here as well is not
     // redundant ceremony: it means a mismatch fails with a Veil error that names

@@ -17,45 +17,80 @@ system for tokenized financial assets on Solana.
 **Educational devnet prototype for a Solana Hacker House London application.
 Deadline 2026-08-31. Unaudited. Mock assets only. Never mainnet.**
 
-**Current milestone: M4 — confidential settlement.** M0–M3 complete. Phase A
-(feasibility), Phase B (privacy model) and Phase C (implementation) are done, and
-**a real confidential settlement now executes end to end against a live
-validator**. **166 workspace tests passing**, plus **17** in the out-of-workspace
-confidential-balance verifier. fmt and clippy clean; `anchor build` emits zero
-warnings. Known gaps: `docs/LIMITATIONS.md`.
+**Current state: M4 complete; pre-deployment release candidate.**
+M0–M4 are done. A real confidential delivery-versus-payment executes end to end
+against an isolated local validator with **no stand-ins anywhere** — no LiteSVM,
+no CPI spike, no `spl-token` CLI. INV-22 is enforced by executed attack and the
+confidential lifecycle terminates.
 
-Executed and measured, with no stand-ins — no LiteSVM, no CPI spike, no CLI
-(`scripts/run-m4-integrated-settlement.sh`, `artifacts/m4-integrated-settlement.json`):
+`apps/web` is a complete Next.js product: **13 routes, 68 tests across 7 suites**,
+prettier / eslint / tsc / `next build` all clean.
+
+**Educational devnet-class prototype for a Solana Hacker House London
+application. Deadline 2026-08-31. Unaudited. Mock assets only. Never mainnet.**
+
+### Counts, all observed in the release run
+
+| Thing | Count |
+|---|---|
+| Rust workspace tests | **188** |
+| Confidential-balance verifier tests (out of workspace) | **17** |
+| Frontend tests / suites | **68 / 7** |
+| Integrated settlement claims | **20 / 20** |
+| Security invariants | **22** (`INV-01`…`INV-22`) |
+| Frontend routes | **13** |
+| `scripts/verify.sh` checks | 17 fast · **21** with `--full` |
+
+fmt and clippy clean; `anchor build` emits zero warnings. Known gaps:
+`docs/LIMITATIONS.md`.
+
+### Measured, never estimated
+
+From `artifacts/m4-integrated-settlement.json`
+(`scripts/run-m4-integrated-settlement.sh`):
 
 | Quantity | Value |
 |---|---|
 | `settle_confidential` | **977 B**, 21 accounts, 7 writable, **116,741–197,741 CU** |
-| `prepare_confidential_escrow` | 48,177–51,177 CU |
-| Proof-context rent, recovered | 10,996,800 lamports |
+| `create_quote_confidential` (hook fires) | 752 B, 15 accounts, 99,959–132,959 CU |
+| `prepare_confidential_escrow` | 570 B, 11 accounts, 48,177–52,677 CU |
+| `withdraw_confidential_escrow` | **526 B**, 11 accounts, 26,384–30,884 CU |
+| Range-proof context verification | **1,205 B**, 200,000 CU — must be its own tx |
+| Proof-context rent, recovered | 31,208,640 lamports |
+| Vault + quote rent, recovered | 9,187,200 lamports |
 
 The CU figures are **ranges over runs of identical code** — the
-`find_program_address` bump-miss effect, same as `settle_public`. Never quote the
-low end.
+`find_program_address` bump-miss effect, same as `settle_public`. **Never quote
+the low end.** The worst-case 197,741 CU is **2,259 under** the 200,000 default,
+so the explicit `SetComputeUnitLimit` is load-bearing.
 
-14/14 claims hold. The bond is delivered, the seller decrypts **exactly** the
-agreed price with their own key, the buyer decrypts the residual with theirs, the
-buyer cannot read the seller's balance, no delegate exists, the quote is
-`Settled` with no plaintext price anywhere, a replay is rejected, and three
-underpayment attacks are refused. 977 B is exactly what
-`tests/confidential/layout.rs` projected. The worst-case 197,741 CU is **2,259
-under** the 200,000 default, so the explicit `SetComputeUnitLimit` is
-load-bearing.
+977 B is exactly what `tests/confidential/layout.rs` projected before the
+instruction existed.
 
 **INV-22 is ENFORCED.** Three underpayment attacks run against the real deployed
 program on the same live quote that then settles correctly, and all three are
 rejected with balances unchanged, each naming its own binding failure
-(`docs/INV22_DESIGN.md` §6).
+(`docs/INV22_DESIGN.md` §6). Attack 1 is the one that matters: every proof
+verifies and the ZK program accepts all four contexts — it is the quote's
+immutable commitment that refuses it.
 
-**Still open:** the vault's confidential residual cannot be withdrawn — there is
-no PDA-signed `WithdrawConfidentialTokens` — so a settled confidential quote is
-**settleable but not terminable**. `cancel_quote` and `reclaim_escrow` are
-untested against a prepared confidential vault and expected to fail for the same
-reason.
+**The lifecycle TERMINATES.** `withdraw_confidential_escrow` recovers the buyer's
+residual, empties the balance ciphertext and leaves the vault closable; both
+vaults and the quote then close and all rent is recovered. The Phase 4B audit
+also found and fixed a real defect: `reclaim_escrow` on a prepared confidential
+vault used to fail with a raw Token-2022 error naming neither cause nor remedy,
+reachable by an ordinary buyer after an ordinary expiry. It now refuses first
+with `ConfidentialBalanceMustBeWithdrawnFirst`.
+
+### The two things that are genuinely not done
+
+1. **No public-cluster deployment.** Every validator is local and isolated.
+   Token-2022 is *read* from devnet at genesis; no transaction is ever sent to a
+   public cluster. This is why the project is a *pre-deployment* release
+   candidate and must never be described as 100% complete.
+2. **A stalled buyer leaves the quote account open.** `withdraw_confidential_escrow`
+   needs proofs only the buyer can produce. There is no permissionless crank and
+   there cannot be one — `docs/TERMINAL_ROUTES.md` §4.
 
 ---
 
@@ -88,6 +123,28 @@ export PATH="$HOME/.avm/bin:$HOME/.cargo/bin:$HOME/.local/share/solana/install/a
 ---
 
 ## Commands
+
+**Start here.** One command, no network, no validator, no wallet — 17 checks:
+
+```bash
+bash scripts/verify.sh
+```
+
+The same plus a real confidential settlement on an isolated validator — 21
+checks, and it asserts the artifact was written by *that* run so a stale
+committed file cannot fake a pass:
+
+```bash
+bash scripts/verify.sh --full
+```
+
+The frontend gate:
+
+```bash
+cd apps/web && npm run verify
+```
+
+Individual pieces:
 
 ```bash
 anchor build                      # compile both programs + generate IDLs
@@ -136,6 +193,15 @@ lockfile, because it must pin the family `spl-token-cli 5.6.1` uses:
 
 ```bash
 cargo test --locked --manifest-path tools/m4-balance-verifier/Cargo.toml
+```
+
+Regenerate the README screenshots (needs `cd apps/web && npm run dev` running).
+It refuses to write a file for a page that did not render its expected marker,
+because a screenshot of an error page filed as evidence of a feature is exactly
+the failure this project exists to avoid:
+
+```bash
+bash scripts/capture-screenshots.sh
 ```
 
 **Program IDs** (same on localnet and devnet):
@@ -232,11 +298,13 @@ Read generated templates and crate sources instead.
 
 ## Security invariants
 
-Twenty-one, `INV-01`…`INV-21`, in `docs/SECURITY_INVARIANTS.md`. **An invariant
+Twenty-two, `INV-01`…`INV-22`, in `docs/SECURITY_INVARIANTS.md`. **An invariant
 without a passing test is not implemented** — do not mark one `✅ Enforced`
 until a test has been executed and observed to pass.
 
-The six that shape most design decisions:
+Nineteen are enforced with adversarial evidence. Three are partial for stated
+reasons (INV-03, 08, 11) and one is blocked on a deployment that has not happened
+(INV-15). The eight that shape most design decisions:
 
 - **INV-01 Atomicity** — both legs in one instruction.
 - **INV-03 Exact terms** — `terms_hash` binds parties, mints, amounts, expiry,
@@ -252,6 +320,37 @@ The six that shape most design decisions:
   liveness never depends on the compliance policy.
 - **INV-20 Quarantine grants no claim** — the admin cannot choose the
   beneficiary, the destination, or withdraw.
+- **INV-22 Exact payment binding** — the confidential amount paid equals the
+  amount committed in the signed quote. The three standard proofs establish only
+  that a transfer is *well formed*; this is the one that makes the confidential
+  leg delivery-versus-payment rather than delivery-versus-something.
+
+---
+
+## Frontend — apps/web
+
+Next.js 16 / React 19, 13 routes, 68 tests. One gate:
+
+```bash
+cd apps/web && npm run verify
+```
+
+Format, lint, typecheck, test, production build. Screenshots are regenerated by
+`bash scripts/capture-screenshots.sh` against a running dev server.
+
+Four rules the adapter boundary (`lib/adapter/`) enforces, none of them
+stylistic:
+
+1. Every value reaching the UI carries a `source`, and the UI shows it.
+2. **The demo adapter never invents a transaction signature.** There is not one
+   fake signature in the codebase.
+3. **A real adapter never falls back to fixtures.** The local-validator adapter
+   returns `unavailable` with the reason.
+4. The confidential amount is never in a persistable shape. `revealPayment()` is
+   a separate, explicit call.
+
+Discovery is demo-only **by design** — the settlement programs have no listing
+model. Do not invent an on-chain marketplace to make the frontend look real.
 
 ---
 

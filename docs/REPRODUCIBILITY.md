@@ -1,7 +1,8 @@
 # Veil DvP — Reproducibility, Verification and Repository Hygiene
 
-**2026-08-12.** How to verify this project from a clean clone, what is
-deliberately not in Git, and where the 11 GB on disk actually is.
+**2026-08-12, release-candidate revision.** How to verify this project from a
+clean clone, what is deliberately not in Git, and where the disk usage actually
+is.
 
 ---
 
@@ -12,16 +13,31 @@ bash scripts/verify.sh
 ```
 
 Runs the whole fast gate — preflight, secret scan, format, build, lint, the full
-Rust suite, the out-of-workspace balance verifier, and artifact/arch assertions.
-Needs no network, no validator and no wallet. **17 checks.**
+Rust suite (**188 tests**), the out-of-workspace balance verifier (**17 tests**),
+and artifact/arch assertions. Needs no network, no validator and no wallet.
+**17 checks.**
 
 ```bash
 bash scripts/verify.sh --full
 ```
 
-Everything above, plus an isolated local validator: deploys both programs and
-drives a complete confidential settlement through them, then asserts every claim
-in `artifacts/m4-integrated-settlement.json` holds.
+**21 checks.** Everything above, plus an isolated local validator: deploys both
+programs, drives a complete confidential settlement through them, executes the
+three INV-22 attacks, terminates the lifecycle, and asserts all **20** claims in
+`artifacts/m4-integrated-settlement.json` hold.
+
+It also asserts the artifact was **written by that run**. That check exists
+because it was needed: an earlier revision printed "all 20 claims hold" from the
+*committed* file while the settlement itself had failed to start, which is
+precisely the kind of false green this gate is supposed to make impossible. If
+the run does not complete, the committed artifact is now not consulted at all.
+
+The frontend has its own single gate — prettier, eslint, `tsc --noEmit`, **68
+tests across 7 suites**, and a production `next build`:
+
+```bash
+cd apps/web && npm run verify
+```
 
 The split matters. Anything involving a zero-knowledge proof **cannot** run in
 the fast gate, because LiteSVM has no ZK ElGamal Proof program. Pretending
@@ -67,9 +83,10 @@ signer generates an ephemeral one into a gitignored directory.
 | `.claude/settings.local.json` | Machine-specific agent state, not project config. |
 | `.DS_Store`, `.idea`, `.vscode/*` | OS and editor noise. |
 
-**120 tracked files, 1.5 MB.** `scripts/secret-scan.sh` enforces this rather
-than trusting `.gitignore`, and CI runs the identical script so the two cannot
-drift.
+`scripts/secret-scan.sh` enforces this rather than trusting `.gitignore`, and CI
+runs the identical script so the two cannot drift. It reports the tracked-file
+count on every run, so the number is never quoted from a document that has gone
+stale — which this line previously was.
 
 ### What the scan checks
 
@@ -98,7 +115,13 @@ not replace one.**
 | `.localnet/` | 270 MB | Yes — every script resets its own ledger |
 | `apps/web/.next/` | 95 MB | Yes — `next build` |
 | `tools/m4-cpi-spike/target/` | 17 MB | Yes |
-| **Tracked source** | **1.5 MB** | — |
+| **Tracked source** | see `du -sh` below | — |
+
+Measure it rather than trusting this table, which will drift:
+
+```bash
+git ls-files -z | du -ch --files0-from=- 2>/dev/null | tail -1
+```
 
 ### Safe cleanup — reported, not executed
 
@@ -123,6 +146,11 @@ rm -rf .localnet                                              # ~270 MB
 ```bash
 rm -rf apps/web/.next                                         # ~95 MB
 ```
+
+`docs/screenshots/` (~1.5 MB) is tracked on purpose. It is the only binary
+content in the repository, it is regenerable with
+`bash scripts/capture-screenshots.sh`, and it is committed because a public
+reader should be able to see the product without installing anything.
 
 One caveat worth stating before running the first one: `cargo clean` removes
 `target/deploy/*.so`, and the LiteSVM suite loads those. The next
@@ -182,5 +210,9 @@ access and a tool install that a clean-clone verification should not assume.
 
 - **Not an audit.** No independent professional review has taken place.
 - **Not production safety.** See `docs/LIMITATIONS.md`.
-- **Not a mainnet claim.** No public cluster has ever been deployed to, and the
-  repository has no Git remote configured.
+- **Not a mainnet claim.** No public cluster has ever been deployed to. The only
+  network access anywhere in the project is `--full` **reading** the real
+  Token-2022 program from devnet at genesis; no transaction is ever sent to a
+  public cluster.
+- **Not a dependency-safety claim.** `cargo audit` and `cargo deny` have not been
+  run as part of this milestone.

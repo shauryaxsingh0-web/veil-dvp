@@ -3,9 +3,15 @@
 Honest inventory. Every entry here is a thing the code does **not** do, stated
 plainly rather than implied by omission.
 
-**Status as of 2026-08-11:** M0–M3 complete. M4 Phases A, B and C complete, and
-a real confidential settlement executes end to end against a live validator.
-166 workspace tests plus 17 in the isolated confidential-balance verifier.
+**Status as of 2026-08-12.** M0–M4 complete. A real confidential settlement
+executes end to end against an isolated local validator, INV-22 is enforced by
+executed attack, and the confidential lifecycle terminates. **188** workspace
+tests, **17** in the isolated confidential-balance verifier, **68** frontend
+tests across 7 suites, and **20/20** settlement claims.
+
+**Nothing has ever been deployed to a public cluster.** That is the single
+largest limitation on this page and the reason the project describes itself as a
+pre-deployment release candidate.
 
 ---
 
@@ -65,10 +71,16 @@ covered. Passing a different token program is not yet.
 Account constraints fire first. The hash is still recomputed and compared as
 defence in depth, and the signed-RFQ path exercises hash mismatch directly.
 
-## Everything is LiteSVM with Token-2022 v10
+## The LiteSVM evidence base runs against Token-2022 v10
 
-No devnet deployment yet. Devnet runs Token-2022 v11. The v10→v11 assumption
-underpins the whole M2 evidence base and is unverified.
+LiteSVM 0.10 bundles Token-2022 **v10**; devnet runs **v11**. The v10→v11
+assumption underpins the whole M2 eligibility evidence base and is **unverified**.
+
+This is narrower than it was: the confidential evidence — the integrated
+settlement, INV-22, the terminal routes — runs against a **real validator with
+the real Token-2022 program cloned from devnet**, so that half is not affected.
+It is the hook and lifecycle suites, which are LiteSVM, that carry the
+assumption.
 
 ## `settle_public` has no compute-budget instruction, and its cost is a range
 
@@ -98,75 +110,134 @@ this milestone):
 
 Pinned by `tests/confidential/layout.rs::hooked_settlement_compute_is_a_range_not_a_point`.
 
-## Neither Veil program has been deployed to any cluster
+## INV-11 — a non-canonical-bump attack is untested
 
-All M1–M3 evidence is LiteSVM. One consequence surfaced during the M4 CPI spike:
-Agave 4.1.2 **refuses to load an sbpf v0 executable** —
-`Detected sbpf_version required by the executable which are not enabled` — and
-v0 is what `cargo build-sbf` still defaults to, including under the 3.1.10
-toolchain Anchor pins. The 3.1.10 platform-tools (v1.52) have no
-`sbpfv3-solana-solana` target at all, so they cannot produce a loadable
-executable for a 4.x validator.
+Canonical bumps are stored at init and thereafter reused via `bump = account.bump`
+rather than recomputed from caller input, so a supplied non-canonical bump
+*should* fail. "Should" is exactly the word this project does not accept, and no
+test currently drives it.
 
-The spike program was therefore built with the **4.1.2** toolchain and
-`--arch v3`. The same constraint will apply the first time `veil-settlement` and
-`eligibility-hook` are deployed to devnet, and it is unaddressed: `anchor build`
-still produces v0.
+## The confidential path — what is done, and what is still open
 
-## Confidential transfers are not implemented (M4)
+**Implemented and executed**, not reasoned about. `create_quote_confidential`,
+`prepare_confidential_escrow`, `settle_confidential` and
+`withdraw_confidential_escrow` all exist and all run against a real validator
+(`scripts/run-m4-integrated-settlement.sh`,
+`artifacts/m4-integrated-settlement.json`, 20/20 claims). The
+`ConfidentialNotImplemented` gate is retired — the error code still exists in
+`error.rs` but no instruction returns it, because there is no longer anything for
+it to refuse.
 
-`create_quote` rejects `SettlementMode::ConfidentialCash` with
-`ConfidentialNotImplemented` rather than pretending.
+Three things that were open through Phase A are now closed and are recorded here
+so the history is not lost:
 
-Phase A is now complete and is **feasibility only** — see
-`docs/M4_FEASIBILITY.md` for the full account. In short: the ZK ElGamal proof
-program is invocable, the whole confidential lifecycle runs, every confidential
-balance has been independently **decrypted** and reconciled across two clean
-runs, proof contexts survive between preparation and settlement, the final
-transfer can be built independently of the CLI, replay is rejected both before
-and after context closure, the transfer works **by CPI with a program-signed PDA
-authority** (so INV-14 needs no weakening), and a realistic Veil settlement has
-been **serialized** at 944 B legacy / 701 B v0-with-ALT against the 1,232 B cap.
-
-### Those three Phase A gaps are now closed
-
-- `settle_confidential` **exists and executes**: 977 B, 21 accounts, 197,741 CU,
-  measured on a validator (`artifacts/m4-integrated-settlement.json`). The 977 B
-  is exactly what `tests/confidential/layout.rs` projected.
-- **Key custody is resolved** by the split-authority model
-  (`docs/PRIVACY_MODEL.md` §2): the quote PDA is the token authority, the buyer
-  holds the vault's confidential keys, and `prepare_confidential_escrow` is where
-  that split is created. The program never holds secret material.
-- **Both legs have run in one transaction**, atomically, with the eligibility
-  hook firing on the bond leg.
+- ~~INV-22 is not enforced.~~ **Closed 2026-08-11.** Three underpayment attacks
+  executed against the real deployed program and rejected with balances
+  unchanged, each naming its own binding failure. See `docs/INV22_DESIGN.md` §6.
+- ~~The vault's confidential residual cannot be withdrawn, so a confidential
+  quote is settleable but not terminable.~~ **Closed 2026-08-12.**
+  `withdraw_confidential_escrow` recovers the residual, empties the balance
+  ciphertext and leaves the vault closable; both vaults and the quote then close
+  and all rent is recovered.
+- ~~`cancel_quote` and `reclaim_escrow` are untested against a prepared
+  confidential vault.~~ **Closed 2026-08-12** by the terminal-route audit
+  (`docs/TERMINAL_ROUTES.md`), which also found and fixed a real defect:
+  `reclaim_escrow` on a prepared vault used to fail with a raw Token-2022 error
+  naming neither cause nor remedy, and it was reachable by an ordinary buyer
+  following an ordinary expiry. It now refuses first with
+  `ConfidentialBalanceMustBeWithdrawnFirst`, whose message names the instruction
+  to call.
 
 ### What is still open on the confidential path
 
-- ~~INV-22 is not enforced.~~ **Closed 2026-08-11.** Three underpayment attacks
-  were executed against the real deployed program and rejected with balances
-  unchanged, each naming its own binding failure. The confidential path **does**
-  enforce exact payment. See `docs/INV22_DESIGN.md` §6.
-- **The vault's confidential residual cannot be withdrawn.** Veil has no
-  PDA-signed `WithdrawConfidentialTokens`, so after a confidential settlement the
-  residual sits in the vault, and `close_quote` cannot run — a Token-2022 account
-  will not close with a non-zero confidential balance. A confidential quote is
-  therefore **settleable but not terminable**.
-- **`cancel_quote` and `reclaim_escrow` are untested against a *prepared*
-  confidential vault**, and are expected to fail for the same reason: they move a
-  public `u64`, and after `Deposit` the public balance is zero.
-- **A buyer who loses their confidential keys cannot recover the vault balance.**
-  Unmitigated, by design rather than oversight — see `docs/PRIVACY_MODEL.md` §4.
-- **The compute margin is thin, and it is a range.** Two runs of identical code
-  measured `settle_confidential` at **116,741 CU** and **197,741 CU** — the same
-  `find_program_address` bump-miss spread that gives `settle_public` its
+- **A stalled buyer leaves the quote account open.** `withdraw_confidential_escrow`
+  needs proofs only the holder of the vault's ElGamal secret can produce — that
+  is the buyer, and nobody else. A buyer who never withdraws strands their own
+  residual *and* leaves the seller's quote rent unrecovered. **There is no
+  permissionless crank and there cannot be one:** a permissionless withdrawal
+  would require someone other than the buyer to produce a proof about the buyer's
+  balance, which is the same as saying the balance is not confidential. This is
+  the one place where one party's inaction imposes a cost on the other. Recorded,
+  not solved — `docs/TERMINAL_ROUTES.md` §4.
+- **A buyer who loses their confidential keys cannot recover the residual.**
+  Unmitigated by design rather than oversight: an administrator-held recovery
+  path would recreate exactly the custody the protocol exists to remove.
+  `docs/PRIVACY_MODEL.md` §4.
+- **The compute margin is thin, and it is a range.** `settle_confidential`
+  measured **116,741 CU** and **197,741 CU** across runs of *identical* code —
+  the same `find_program_address` bump-miss spread that gives `settle_public` its
   86,413–176,382 range. Worst observed leaves **2,259 CU** against the 200,000
-  default, so an explicit `SetComputeUnitLimit` is **mandatory**, not advisory,
+  default, so an explicit `SetComputeUnitLimit` is **mandatory, not advisory**,
   and anything added to `settle_confidential` must be re-measured rather than
   reasoned about.
+- **No auditor key.** The Token-2022 mint supports `auditor_elgamal_pubkey` and
+  the proof generation path accepts one; Veil sets it to `None`. Enabling it
+  means **the auditor can decrypt every amount on that mint** — a capability, not
+  a monitoring convenience.
+- **No dual-leg confidentiality.** The bond leg is public by design: the hook
+  enforces eligibility on the bond, and a confidential bond would defeat it.
+- **No per-trade confidential keys.** One key per wallet, because the
+  CLI-compatible derivation this project verified against hardcodes an empty
+  public seed. The SDK imposes no such convention, so per-trade keying is a
+  one-line change once Veil owns its own client. Future work, not a claim.
 
 The privacy claim is exactly the one `docs/PRIVACY_MODEL.md` makes and no more:
 the **cash amount** is hidden, and §5 of that document lists everything that
-remains public.
+remains public — including the honest admission that for a liquid instrument, a
+public bond quantity plus a known market price bounds the hidden price, which
+makes the confidentiality **weak in practice however strong the cryptography is**.
+
+---
+
+## The frontend is not connected to any chain
+
+`apps/web` is complete as a product — 13 routes, 68 tests, every gate green — but
+what it talks to is a **deterministic in-memory demo adapter**. Stated precisely:
+
+- **Discovery is demo-only by design.** The settlement programs have no listing
+  or request model at all. A real adapter would need a separate off-chain
+  service, so the market's records are labelled `Demo` in the UI and the page
+  says so in prose. Inventing an on-chain marketplace to make the frontend look
+  real would be the single most misleading thing this product could do.
+- **The demo adapter never fabricates a transaction signature.** Where a real
+  adapter would return one it returns nothing, and the screen says the step was
+  simulated. There is not one fake signature in the codebase.
+- **A real adapter never falls back to fixtures.** The local-validator adapter
+  returns `unavailable` with the reason rather than borrowing demo data.
+
+---
+
+## Neither Veil program has been deployed to any cluster
+
+Every validator used anywhere in this repository is local, isolated, on its own
+ports and ledger, started and stopped by its own script. Token-2022 is *read*
+from devnet at genesis via `--clone-upgradeable-program`; **no transaction is
+ever sent to a public cluster**, and the settlement artifact records
+`public_cluster_deployment: false`.
+
+One consequence surfaced during the M4 CPI spike and still applies to any future
+deployment: Agave 4.1.2 **refuses to load an sbpf v0 executable** — *"Detected
+sbpf_version required by the executable which are not enabled"* — and v0 is what
+`cargo build-sbf` still defaults to, including under the 3.1.10 toolchain Anchor
+pins. The 3.1.10 platform-tools (v1.52) have no `sbpfv3-solana-solana` target at
+all. The integrated settlement script therefore builds `--arch v3` with the
+**4.1.2** toolchain into `target/deploy-v3`, deliberately leaving the v0
+artifacts in `target/deploy` alone because LiteSVM 0.10 rejects v3 and the
+workspace suite would collapse from 188 passing tests to about 14.
+
+`anchor build` still produces v0. A devnet deployment would use the v3 path.
+
+---
+
+## No independent audit, and automated scanning is not one
+
+`scripts/secret-scan.sh` runs identically locally and in CI and checks five
+classes of accident. It is **a control against mistakes, not an audit**, and it
+says nothing about the correctness of the cryptographic binding, the soundness of
+the invariants, or the safety of the dependency tree. No professional review of
+any kind has taken place. `cargo audit` and `cargo deny` have **not** been run as
+part of this milestone, so no claim is made here about the advisory status of the
+dependencies.
 
 ## A correction worth remembering
 

@@ -96,16 +96,55 @@ HARNESS="target/release/veil-integrated"
 [ -x "$HARNESS" ] || die "missing $HARNESS"
 
 # -------------------------------------------------------------- validator ---
-echo "→ starting isolated validator on $URL"
-"$VALIDATOR" --ledger "$LEDGER" --reset --quiet \
-  --rpc-port "$RPC_PORT" --gossip-port "$GOSSIP_PORT" --faucet-port "$FAUCET_PORT" \
-  --dynamic-port-range "${DYN_LO}-${DYN_HI}" \
-  --url "${VEIL_CLONE_URL:-https://api.devnet.solana.com}" \
-  --clone-upgradeable-program "$TOKEN_2022" > "$LOGDIR/validator.out" 2>&1 &
-VALIDATOR_PID=$!
-for _ in $(seq 1 90); do "$SOLANA" --url "$URL" slot >/dev/null 2>&1 && break; sleep 1; done
-"$SOLANA" --url "$URL" slot >/dev/null 2>&1 || {
-  grep -iE "panic|in use" "$LOGDIR/validator.out" | head -5; die "validator did not start"; }
+#
+# The validator clones the real Token-2022 program from devnet at genesis. That
+# is a READ of a public cluster, and the only network access this script needs —
+# no transaction is ever sent anywhere but the local validator.
+#
+# The public devnet RPC rate-limits and intermittently times out on that fetch:
+#
+#   Error: clone_upgradeable_programs failed: Failed to fetch:
+#          error sending request for url (https://api.devnet.solana.com/)
+#
+# That is an environmental failure, not a protocol one, so it is RETRIED rather
+# than either ignored or allowed to masquerade as a settlement failure. If every
+# attempt fails the script still dies loudly, naming the cause, and the
+# verification gate still reports the run as failed.
+ATTEMPTS="${VEIL_VALIDATOR_ATTEMPTS:-3}"
+start_validator() {
+  rm -rf "$LEDGER"
+  "$VALIDATOR" --ledger "$LEDGER" --reset --quiet \
+    --rpc-port "$RPC_PORT" --gossip-port "$GOSSIP_PORT" --faucet-port "$FAUCET_PORT" \
+    --dynamic-port-range "${DYN_LO}-${DYN_HI}" \
+    --url "${VEIL_CLONE_URL:-https://api.devnet.solana.com}" \
+    --clone-upgradeable-program "$TOKEN_2022" > "$LOGDIR/validator.out" 2>&1 &
+  VALIDATOR_PID=$!
+  for _ in $(seq 1 90); do
+    "$SOLANA" --url "$URL" slot >/dev/null 2>&1 && return 0
+    kill -0 "$VALIDATOR_PID" 2>/dev/null || return 1   # it exited; no point waiting
+    sleep 1
+  done
+  return 1
+}
+
+VALIDATOR_UP=0
+for attempt in $(seq 1 "$ATTEMPTS"); do
+  echo "→ starting isolated validator on $URL (attempt $attempt/$ATTEMPTS)"
+  if start_validator; then VALIDATOR_UP=1; break; fi
+  echo "   validator did not come up:"
+  grep -iE "panic|in use|failed to fetch|clone_upgradeable" "$LOGDIR/validator.out" \
+    | head -3 | sed 's/^/     /'
+  cleanup; VALIDATOR_PID=""
+  [ "$attempt" -lt "$ATTEMPTS" ] && { echo "   retrying in 10s"; sleep 10; }
+done
+
+if [ "$VALIDATOR_UP" != "1" ]; then
+  echo "--- validator.out ---" >&2
+  tail -20 "$LOGDIR/validator.out" >&2
+  die "validator did not start after $ATTEMPTS attempts (see the log above; a \
+'clone_upgradeable_programs failed' line means the public devnet RPC was \
+unreachable, which is environmental and NOT a protocol failure)"
+fi
 
 "$KEYGEN" new --no-bip39-passphrase --silent --force -o "$KEYDIR/payer.json" >/dev/null 2>&1
 PAYER="$("$SOLANA" address -k "$KEYDIR/payer.json")"

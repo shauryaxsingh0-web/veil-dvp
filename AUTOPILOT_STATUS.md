@@ -1,222 +1,232 @@
-# Veil Autopilot — Persistent Status
+# Veil DvP — Persistent Status
 
-**Continuation instruction: `Continue Veil Autopilot`**
+**Continuation instruction: `Continue Veil release preparation`**
 
 If context was compacted or this is a new session, read in this order:
+
 1. this file
 2. `CLAUDE.md`
-3. `docs/INV22_DESIGN.md`, `docs/PRIVACY_MODEL.md`, `docs/SECURITY_INVARIANTS.md`
-4. `git log --oneline -12` and `git status --short --branch`
+3. `README.md`
+4. `docs/LIMITATIONS.md`, `docs/SECURITY_INVARIANTS.md`, `docs/PRIVACY_MODEL.md`
+5. `git log --oneline -15` and `git status --short --branch`
 
-Then continue from **Next implementation action** below without asking the user
-to restate the mission.
+Then continue from **§7 Next action** without asking the user to restate the
+mission.
+
+> **This file is a status record, not a history.** Where an earlier revision said
+> something that is no longer true, it has been **rewritten**, not annotated.
+> Corrections that cost real time to discover live in `CLAUDE.md`'s version-trap
+> table and in `docs/LIMITATIONS.md`, which are the durable homes for them.
 
 ---
 
-## 1. Starting commit
+## 1. Where the repository actually is
 
-`b9a26db` — the mission's stated checkpoint. HEAD was already ahead of it with
-valid work; that work was kept, not discarded.
-
-## 2. Current phase
-
-**Phases 2, 3, 4, 4B, 5, 6 and 7 COMPLETE.** Phase 2 was the real integrated confidential
-settlement; Phase 3 was proving INV-22 by attack. Both are done.
-
-A confidential delivery-versus-payment now executes end to end against the two
-real Veil programs on an isolated validator, with **no stand-ins anywhere**: no
-LiteSVM, no `m4-cpi-spike` passthrough, no `spl-token` CLI.
-
-```bash
-bash scripts/run-m4-integrated-settlement.sh
-```
-
-**INV-22 is ENFORCED**: three underpayment attacks run against the real deployed
-program, on the same live quote that then settles correctly, and all three are
-rejected with balances unchanged and each naming its own binding failure.
-
-**The lifecycle now TERMINATES.** `withdraw_confidential_escrow` recovers the
-buyer's residual, empties the balance ciphertext, and leaves the vault closable;
-both vaults and the quote then close and all rent is recovered. **20/20 claims
-hold** on a real validator.
-
-## 3. Current task
-
-**Phase 8 (founder documentation) then Phase 9 (release-candidate audit).**
-The frontend is complete: 13 routes, discovery, search, settlements, holdings,
-68 tests, every gate green. What it does NOT do is listed in §9.
-
-## 4. Completed checkpoint commits
-
-| Commit | What landed |
+| | |
 |---|---|
-| `3d63157` | Encoding parity for the confidential `Transfer` |
-| `1a1e075` | Privacy threat model + split-authority model PROVEN |
-| `b549ffa` | `settle_confidential` implemented (compiled only) |
-| `310413d` | `create_quote_confidential`; blanket gate retired |
-| `b9a26db` | INV-22 binding design, verified from pinned crate source |
-| `b6db861` | **Phase 1: INV-22 exact payment binding implemented** |
-| `901b367` | Corrected a stale status line; re-measured sizes |
-| `a9b24c7` | This autopilot control file |
-| `aff8891` | Phase 2: the real programs deploy and load as sbpf v3 |
-| `1706505` | Encoding parity for **all five** instructions Veil builds itself |
-| `9e67c49` | **Fix: `create_quote_confidential` never escrowed the bond** |
-| `342379d` | **`prepare_confidential_escrow`** — the missing link |
-| `6dd6a3c` | **Phase 2: a REAL confidential settlement executes end to end** |
-| `8b09138` | Docs: Phase 2 recorded, plus the transcript version trap |
-| `0b19e1d` | **Phase 3: INV-22 ENFORCED — three attacks rejected on chain** |
-| `00b0592` | Docs: enforcement recorded; CU corrected to a range |
-| `fd805c2` | Docs: stale claim count |
-| `dab155b` | **Phase 4: `withdraw_confidential_escrow` — lifecycle terminates** |
-| `592309e` | **Phase 4B: terminal-route audit + the reclaim defect it found** |
-| `d8f43af` | **Phase 5: confidential adversarial suite + property tests** |
-| `c5cc871` | **Phase 6: one-command verification, secret scan, storage report** |
-| `d38c6f1` | Artifacts refreshed from the final `--full` run |
-| `2380ced` | **Phase 7.1: design system, app shell, typed adapter boundary** |
-| `d203644` | **Phase 7.2: the five product routes, in plain language** |
-| `6ab4320` | **Phase 7.3: 36 frontend tests across 4 suites** |
-| `0e61361` | **Phase 7.4: accessibility and responsive polish** |
-| `6f60a0a` | **Phase 7.5: discovery, 5-destination nav, real dashboard** |
+| Branch | `main` |
+| Git remotes | **none** — pushing is impossible as it stands |
+| Public-cluster deployment | **none, ever** |
+| Milestones | M0–M4 complete; frontend complete |
+| Overall | **pre-deployment release candidate** |
 
-## 5. Tests currently passing
+**100% is reserved for a public-cluster deployment plus an externally
+reproducible live demonstration. Neither has happened. Do not describe this
+project as complete, production-safe, audited, legally compliant, or
+institution-ready.**
 
-- **188** workspace tests, 0 failed (was 141 at the start of this session)
-- **17** confidential balance-verifier tests
-  (`cargo test --locked --manifest-path tools/m4-balance-verifier/Cargo.toml`)
-- `anchor build`: 0 warnings, 0 errors
-- fmt + clippy (`-D warnings`) clean across workspace and all three tool crates
+---
 
-**Frontend: 68 tests, 7 suites**, all passing:
+## 2. What is verified, and how strongly
 
-```bash
-cd apps/web && npm run verify   # format, lint, typecheck, test, build
-```
+Everything in this section was **executed and observed** in the release run of
+2026-08-12. Nothing here is quoted from a document.
 
-One command runs the backend: `bash scripts/verify.sh` (17 checks, no validator
-needed) or `bash scripts/verify.sh --full` (20 checks, adds the real settlement).
+### The gates
 
-## 6. Exact measurements obtained
+| Gate | Result |
+|---|---|
+| `bash scripts/verify.sh` | **PASS — 17 checks** |
+| `bash scripts/verify.sh --full` | **PASS — 21 checks**, including a real settlement |
+| `cd apps/web && npm run verify` | **PASS** — prettier, eslint, tsc, 68 tests, `next build` |
 
-**From the integrated run** (`artifacts/m4-integrated-settlement.json`):
+### The counts
+
+| Thing | Count |
+|---|---|
+| Rust workspace tests | **188**, 0 failed |
+| Confidential-balance verifier tests (out of workspace) | **17** |
+| Frontend tests / suites | **68 / 7** |
+| Integrated settlement claims | **20 / 20** |
+| Security invariants | **22**, of which 19 enforced with adversarial evidence |
+| Frontend routes | **13** |
+
+### The measurements
+
+From `artifacts/m4-integrated-settlement.json`. CU figures are **ranges over runs
+of identical code** — the `find_program_address` bump-miss effect. **Never quote
+the low end.**
 
 | Quantity | Value |
 |---|---|
 | `settle_confidential` | **977 B**, 21 accounts, 7 writable, **116,741–197,741 CU** |
-| `prepare_confidential_escrow` | 570 B, 11 accounts, **48,177–52,677 CU** |
-| `withdraw_confidential_escrow` | **526 B**, 11 accounts, **27,884–30,884 CU** |
-| Vault + quote rent recovered | 9,187,200 lamports |
-| `create_quote_confidential` (hooked) | 752 B, 15 accounts, 99,959 CU |
-| Range-proof context verification | 1,205 B, **200,000 CU** (must be its own tx) |
-| Proof-context rent recovered | 10,996,800 lamports |
+| `create_quote_confidential` (hook fires) | 752 B, 15 accounts, 99,959–132,959 CU |
+| `prepare_confidential_escrow` | 570 B, 11 accounts, 48,177–52,677 CU |
+| `withdraw_confidential_escrow` | **526 B**, 11 accounts, 26,384–30,884 CU |
+| Range-proof context verification | **1,205 B**, 200,000 CU — must be its own tx |
+| Proof-context rent, recovered | 31,208,640 lamports |
+| Vault + quote rent, recovered | 9,187,200 lamports |
 
-Two things worth carrying forward:
+Worst observed `settle_confidential` is **2,259 CU under** the 200,000 default,
+so the explicit `SetComputeUnitLimit` is load-bearing, not cosmetic.
 
-1. **977 B is exactly what `tests/confidential/layout.rs` projected.** First time
-   that projection has been checked against reality.
-2. **CU is a RANGE, not a point.** Two runs of identical code gave 197,741 and
-   116,741 — the `find_program_address` bump-miss effect already documented for
-   `settle_public`. Worst observed is 2,259 under the 200,000 default, so the
-   explicit `SetComputeUnitLimit` is load-bearing. Never quote the low end.
+### The two claims worth defending
 
-Earlier, still valid: split-authority proof 9/9 claims
-(`artifacts/m4-split-authority.json`); bare confidential transfer 538 B /
-14,708 CU; same by CPI with a PDA authority 606 B / 19,418 CU.
+**INV-22 is ENFORCED.** Three underpayment attacks run against the real deployed
+program on the same live quote that then settles correctly, and all three are
+rejected with balances and ciphertexts unchanged, each naming its own binding
+failure. Attack 1 matters most: every individual proof verifies and the ZK
+program accepts all four contexts — it is the quote's immutable commitment that
+refuses it.
 
-## 7. Known blockers
+**The lifecycle TERMINATES.** `withdraw_confidential_escrow` recovers the buyer's
+residual, empties the balance ciphertext and leaves the vault closable; both
+vaults and the quote then close and all rent is recovered.
 
-**None.** No command is currently failing.
+---
 
-Open gaps (not blockers):
+## 3. What is NOT done — stated plainly
 
-1. **A stalled buyer leaves the quote account open.** `withdraw_confidential_escrow`
-   needs proofs only the buyer can produce, so a buyer who never withdraws
-   strands their own residual *and* leaves the seller's quote rent unrecovered.
-   There is no permissionless crank and there cannot be one — see
-   `docs/TERMINAL_ROUTES.md` §4. Recorded, not solved.
-2. **A buyer who loses their confidential keys cannot recover the residual.**
-   Unmitigated by design (`docs/PRIVACY_MODEL.md` §4).
-3. `apps/web` is untracked, unfinished, and not yet built to standard.
+1. **No public-cluster deployment.** Every validator is local and isolated.
+   Token-2022 is *read* from devnet at genesis; no transaction is ever sent to a
+   public cluster.
+2. **No browser proof generation.** The local-validator adapter is deliberately
+   inert and reports `unavailable` with the reason. Wiring it needs
+   `solana-zk-sdk 7.0.1` compiled to WebAssembly, because the 4.0.0 family the
+   programs pin cannot produce proofs the ZK program accepts.
+3. **Discovery is demo-only by design.** The settlement programs have no listing
+   model. A real adapter would need a separate off-chain service. **Do not invent
+   an on-chain marketplace to make the frontend look real.**
+4. **A stalled buyer leaves the quote account open.** `withdraw_confidential_escrow`
+   needs proofs only the buyer can produce. There is no permissionless crank and
+   there cannot be one — `docs/TERMINAL_ROUTES.md` §4.
+5. **A buyer who loses their confidential keys cannot recover the residual.**
+   Unmitigated by design.
+6. **No audit.** The secret scan is a control against accidents, not a review.
+   `cargo audit` / `cargo deny` have not been run.
+7. **Three invariants remain partial** (INV-03, 08, 11) and one is blocked on a
+   deployment that has not happened (INV-15). Reasons in
+   `docs/SECURITY_INVARIANTS.md`.
 
-Closed since the last revision: INV-22 enforcement; residual recovery; terminal
-closure; the `reclaim_escrow`-on-a-confidential-vault defect (Phase 4B).
+---
 
-## 8. Files currently being edited
+## 4. The traps that will otherwise cost a debugging cycle each
 
-None — tree is clean apart from untracked `apps/`.
-
-## 9. Next implementation action
-
-**Phase 7 is COMPLETE.** `apps/web` is 13 routes, tracked, and passes prettier /
-eslint / tsc / 68 tests / `next build`.
-
-### Routes
-
-| Route | What it does |
-|---|---|
-| `/` | Dashboard: needs-attention, 4 tiles, market preview, activity |
-| `/market` | Two tabs, 9 filters, reset, tables + card fallback |
-| `/market/new` | List bonds for sale (discovery record, demo-labelled) |
-| `/market/request` | Post request to buy |
-| `/market/sell/[id]` | Listing detail + Request terms |
-| `/market/buy/[id]` | Request detail + Respond with an offer |
-| `/settlements` | 4 tabs, search, sort, privacy filter, full history |
-| `/settlements/new` | Guided 4-step create flow |
-| `/settlements/[id]` | Details, timeline, working primary action, Advanced |
-| `/settlements/[id]/receipt` | Receipt + sanitized evidence download |
-| `/assets` | Holdings: available / reserved / pending, protected cash |
-| `/how-it-works` | Six protections + real measured evidence |
-| `/demo` | Twelve-step guided demo incl. the underpayment refusal |
-
-### What the frontend does NOT do
-
-1. **No wallet integration.** Signing is presentational; wallet-rejection and
-   network-mismatch states are modelled in `AdapterError` but have no producer.
-2. **The local-validator adapter is deliberately inert.** It returns
-   `unavailable` with the reason. Making it live needs browser proof generation
-   — `solana-zk-sdk 7.0.1` compiled to WebAssembly — because the 4.0.0 family
-   the programs pin cannot produce proofs the ZK program accepts. **This is the
-   single largest remaining piece of the product.**
-3. **Discovery is demo-only by design.** The settlement programs have no
-   listing model, so a real adapter would need a separate off-chain service.
-   Every listing is labelled `Demo` and the market says so in prose.
-4. **No dedicated compliance administration screen.** Eligibility is surfaced
-   contextually, which is where it is needed.
-5. **No dark theme.** Single-theme by choice.
-
-### Then Phases 8 and 9
-
-Phase 8: founder documentation and Mermaid diagrams. **`README.md` has NOT been
-refreshed and still describes a pre-M4 state — fix that first.** Phase 9:
-release-candidate audit.
-
-Three constraints that will otherwise cost a debugging cycle each:
+The full list is `CLAUDE.md`'s version-trap table. These four are the ones a new
+session hits first:
 
 1. **Proof generation must use `solana-zk-sdk 7.0.1`, never 4.0.0.** The
    Fiat–Shamir transcript changed; a 4.0.0 proof is rejected outright. `tests/`
-   depends on both, the current one renamed `zk`. See `CLAUDE.md`.
+   depends on both, the current one renamed `zk`.
 2. **Proof-context authority must be the BUYER, not the vault PDA.** With the PDA
-   the range-proof verification serialises to 1,237 B, five over the limit.
+   the range-proof verification serialises to 1,237 B — five over the limit.
 3. **Never build sbpf v3 into `target/deploy/`.** LiteSVM 0.10 rejects v3 and the
-   workspace suite collapses. Use `--sbf-out-dir target/deploy-v3`, and deploy
-   with the canonical `target/deploy/<program>-keypair.json` — `--sbf-out-dir`
-   mints decoy keypairs that do not match `declare_id!`.
+   workspace suite collapses from 188 passing to about 14. Use
+   `--sbf-out-dir target/deploy-v3`, and deploy with the canonical
+   `target/deploy/<program>-keypair.json` — `--sbf-out-dir` mints decoy keypairs
+   that do not match `declare_id!`.
+4. **`--full` needs the public devnet RPC** to clone Token-2022 at genesis, and
+   that RPC intermittently times out. The script retries three times and then
+   fails loudly. **An environmental failure must never be reported as a protocol
+   failure, and must never be made green by relaxing the gate.**
 
-## 10. Next command to run
+---
 
-```bash
-bash scripts/verify.sh --full
-```
+## 5. Completed checkpoints
 
-20 checks and 20/20 settlement claims. That is the regression every later phase
-must keep green. Without `--full` it is 17 checks and needs no validator.
+| Commit | What landed |
+|---|---|
+| `b6db861` | **INV-22 exact payment binding implemented** |
+| `aff8891` | The real programs deploy and load as sbpf v3 |
+| `1706505` | Encoding parity for all five instructions Veil builds itself |
+| `9e67c49` | Fix: `create_quote_confidential` never escrowed the bond |
+| `342379d` | **`prepare_confidential_escrow`** — the missing link |
+| `6dd6a3c` | **A REAL confidential settlement executes end to end** |
+| `0b19e1d` | **INV-22 ENFORCED — three attacks rejected on chain** |
+| `dab155b` | **`withdraw_confidential_escrow` — the lifecycle terminates** |
+| `592309e` | Terminal-route audit, and the `reclaim_escrow` defect it found |
+| `d8f43af` | Confidential adversarial suite + property tests |
+| `c5cc871` | One-command verification, secret scan, storage report |
+| `2380ced` | Frontend: design system, app shell, typed adapter boundary |
+| `d203644` | Frontend: the five product routes, in plain language |
+| `6ab4320` | Frontend: 36 tests across 4 suites |
+| `0e61361` | Frontend: accessibility and responsive polish |
+| `6f60a0a` | Frontend: discovery, 5-destination nav, real dashboard |
+| `290aca7` | Frontend: **68 tests**, including both required journeys |
+| `1a4ce3c` | `chore: keep .claude out of git entirely` |
 
-## 11. Push and deployment status
+Everything from `1a4ce3c` onward belongs to the release-preparation pass and is
+recorded in §6.
 
-- **Nothing pushed.** The repository has **0 git remotes configured**; pushing is
-  impossible as it stands.
-- **No public cluster deployment.** Every validator used is local, isolated, on
-  its own ports and ledger, started and stopped by its own script. Token-2022 is
-  *read* from devnet at genesis via `--clone-upgradeable-program`; no transaction
-  is ever sent to a public cluster.
-- **`apps/` untouched**: 0 tracked files, never in any commit, never staged,
-  never run. It remains off-limits until the backend completion gate is green.
+---
+
+## 6. Release preparation — phase log
+
+| Phase | State |
+|---|---|
+| A · Correct the source of truth | see below |
+| B · Real wallet and adapter boundary | see below |
+| C · Local-validator integration and confidential proofs | see below |
+| D · Founder documentation | see below |
+| E · Release-candidate audit | see below |
+| F · GitHub preparation (no push without explicit approval) | see below |
+
+### Phase A — complete
+
+Reconciled every document that contradicted the implementation, rather than
+layering corrections under stale text:
+
+- `README.md` **rewritten** for the current state. It described a pre-M4
+  milestone and marked M4–M6 incomplete.
+- `CLAUDE.md` — said 166 tests (now 188), 14/14 claims (now 20/20), and that the
+  confidential residual could not be withdrawn and the lifecycle could not
+  terminate. All three were wrong; `withdraw_confidential_escrow` solved it.
+- `AUTOPILOT_STATUS.md` — this file. Said `apps/web` was untracked and unfinished.
+- `docs/SECURITY_INVARIANTS.md` — said 21 invariants and INV-12 not started.
+  **INV-22 added**; INV-12 and INV-10 raised to enforced on the strength of
+  tests that now exist; traceability matrix rewritten.
+- `docs/LIMITATIONS.md` — removed obsolete claims, kept the closed ones visibly
+  struck through so the history is not lost.
+- `docs/MASTER_SPEC.md`, `docs/ARCHITECTURE.md`, `docs/REPRODUCIBILITY.md`
+  amended in place with dated amendments.
+- `LICENSE` **created** — the README had claimed MIT with no licence file.
+
+Two real defects fixed, both of which made things look better than they were:
+
+1. **`scripts/verify.sh` read the committed artifact even when the settlement run
+   had failed**, printing "all 20 claims hold" under a red step. It now refuses
+   to consult the artifact unless the run completed, and asserts the artifact was
+   written by *that* run.
+2. **The INV-12 enforcement block in `settle_confidential.rs` was tagged
+   `// INV-21`** — a copy error that made `rg "INV-12" programs/` find nothing and
+   wrongly suggest the invariant was unenforced.
+
+Also added: `scripts/capture-screenshots.sh` and ten real screenshots, captured
+headlessly from the running application and refused if a page does not render its
+expected marker.
+
+---
+
+## 7. Next action
+
+_Updated as each phase lands. See §6._
+
+---
+
+## 8. Push and deployment status
+
+- **Nothing pushed. Zero git remotes configured.**
+- **No public-cluster deployment.**
+- Creating a repository, adding a remote, pushing, releasing or deploying all
+  require **explicit approval from the user** on the name, visibility and exact
+  commit. Do not do any of them on your own initiative.

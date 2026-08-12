@@ -31,7 +31,8 @@ bad()  { printf '  \033[31m✗\033[0m %s\n' "$*"; FAIL=$((FAIL+1)); FAILED_STEPS
 step() { # step <label> <command...>
   local label="$1"; shift
   local log; log="$(mktemp)"
-  if "$@" >"$log" 2>&1; then ok "$label"; else
+  LAST_STEP_OK=0
+  if "$@" >"$log" 2>&1; then ok "$label"; LAST_STEP_OK=1; else
     bad "$label"
     echo "    ── last 20 lines ──"
     tail -20 "$log" | sed 's/^/    /'
@@ -150,19 +151,42 @@ if [ "$FULL" = "1" ]; then
   echo
   bold "Integrated settlement on an isolated local validator"
   echo "  (starts and stops its own validator; no public cluster is contacted)"
-  step "run-m4-integrated-settlement.sh" bash scripts/run-m4-integrated-settlement.sh
+  # A marker taken BEFORE the run. The claim check below compares the artifact
+  # against it, so a *stale committed* artifact can never make this gate look
+  # greener than the run that just happened. This mattered: an earlier revision
+  # printed "all 20 claims hold" from the committed file while the settlement
+  # itself had failed to start.
+  FRESHNESS_MARKER="$(mktemp)"
 
-  if [ -f artifacts/m4-integrated-settlement.json ]; then
+  step "run-m4-integrated-settlement.sh" bash scripts/run-m4-integrated-settlement.sh
+  SETTLEMENT_OK="$LAST_STEP_OK"
+
+  if [ "$SETTLEMENT_OK" = "1" ]; then
+    if [ artifacts/m4-integrated-settlement.json -nt "$FRESHNESS_MARKER" ]; then
+      ok "the settlement artifact was written by THIS run"
+    else
+      bad "artifacts/m4-integrated-settlement.json is stale — it predates this run"
+    fi
+
     if python3 - <<'PY'
 import json, sys
 d = json.load(open("artifacts/m4-integrated-settlement.json"))
 bad = [k for k, v in d["findings"].items() if not v]
 if bad:
     print("claims that did not hold:", bad); sys.exit(1)
+if d.get("public_cluster_deployment") is not False:
+    print("artifact claims a public-cluster deployment"); sys.exit(1)
 print(f"all {len(d['findings'])} claims hold")
 PY
     then ok "every settlement claim holds"; else bad "a settlement claim did not hold"; fi
+  else
+    # Not a silent skip: say plainly that the claims were NOT re-established,
+    # and do not read the committed artifact at all.
+    bad "settlement claims NOT verified — the run above did not complete"
+    echo "    the committed artifact is deliberately NOT consulted here;"
+    echo "    a claim is only green when this run re-established it."
   fi
+  rm -f "$FRESHNESS_MARKER"
 fi
 
 # ------------------------------------------------------------------ verdict --

@@ -4,9 +4,16 @@
 > If any other document, comment or code disagrees with this file, this file wins until it is
 > explicitly amended.
 
-**Last updated:** 2026-08-10
+**Last updated:** 2026-08-12
 **Target date:** 2026-08-31
-**Cluster:** localnet + devnet only. **Never mainnet.**
+**Cluster:** isolated local validators only so far. Devnet is *planned*, not done.
+**Never mainnet.**
+
+> **Implementation status, 2026-08-12.** M0–M4 are complete and this document's
+> §5–§7 describe shipped behaviour, with three amendments recorded inline below:
+> the confidential fallback in §7.3 is the path that was taken; §8's invariant
+> count is now **22**; and §5.2's instruction table has grown. The authoritative
+> account of what is *verified* is `README.md` and `docs/RELEASE_EVIDENCE.md`.
 
 ---
 
@@ -159,8 +166,18 @@ Instructions:
 | `cancel_quote` | seller | `Created → Cancelled`. |
 | `expire_quote` | anyone | `Created`/`Accepted` → `Expired` once `now >= expiry`. |
 | `settle_public` | buyer (+ seller escrow authority) | Both CPIs in **one instruction**. `Accepted → Settled`. |
-| `settle_confidential_cash` | buyer | Public bond leg + confidential cash leg in one instruction. |
+| `settle_confidential` | buyer | Public bond leg + confidential cash leg in one instruction, plus the INV-22 amount binding. |
 | `close_quote` | seller | Reclaims rent from a terminal quote. |
+
+**Amendment, 2026-08-12.** The shipped instruction set is sixteen, not the eight
+listed above. Added since this table was written: `create_quote_confidential`
+(escrows the bond and stores the cash commitment), `prepare_confidential_escrow`
+(the PDA-signed `Reallocate` → `ConfigureAccount` → `Deposit` →
+`ApplyPendingBalance` sequence that makes the vault confidential),
+`withdraw_confidential_escrow` (the buyer recovers the residual — without it the
+lifecycle could not terminate), `reclaim_escrow`, `quarantine_escrow`,
+`release_quarantine` and `set_paused`. `settle_confidential_cash` was renamed
+`settle_confidential`.
 
 **Atomicity:** for `settle_public`, both `transfer_checked` CPIs happen inside a single
 instruction of a single transaction. Solana executes a transaction atomically — if any
@@ -269,13 +286,38 @@ confidential legs plausibly exceed transaction size and/or compute limits.
 cash leg, both final transfers atomic if technically possible, and we document the exact measured
 constraint (bytes, compute units) in `docs/LIMITATIONS.md`.
 
+**Amendment, 2026-08-12 — this is the path that was taken, and it worked.** Both
+legs do settle atomically in one instruction: `settle_confidential` serialises to
+**977 B** against the 1,232-byte cap and consumes **116,741–197,741 CU** against
+the 200,000 default. Two constraints were discovered by measurement rather than
+predicted:
+
+1. **The range proof cannot share the settlement transaction.** Its verification
+   is 1,205 B and a full 200,000 CU, so it must be its own transaction.
+2. **The proof-context authority must be the buyer, not the vault PDA.** With the
+   PDA the range-proof transaction serialises to **1,237 B — five bytes over the
+   limit** — because the PDA is an additional account whereas the buyer is
+   already the fee payer and gets deduplicated.
+
+A third constraint, §7.1's warning made concrete: proof **generation** must use
+`solana-zk-sdk 7.0.1`. The Fiat–Shamir transcript changed between 4.0.0 and
+7.0.1, so a 4.0.0 proof is rejected outright. The on-chain programs stay on 4.0.0
+because they only *read* context accounts.
+
 ---
 
 ## 8. Security invariants
 
-The fifteen non-negotiable invariants live in [`SECURITY_INVARIANTS.md`](./SECURITY_INVARIANTS.md).
-Each one carries an ID (`INV-01` … `INV-15`), a plain-English statement, the code that enforces it
-and the test that proves it. An invariant without a passing test is **not** considered implemented.
+The non-negotiable invariants live in [`SECURITY_INVARIANTS.md`](./SECURITY_INVARIANTS.md).
+Each one carries an ID, a plain-English statement, the code that enforces it and the test that
+proves it. An invariant without a passing test is **not** considered implemented.
+
+**Amendment, 2026-08-12.** There are now **twenty-two** (`INV-01` … `INV-22`),
+not fifteen. Added since this section was written: INV-16 (transfer-hook
+non-bypassability), INV-17 (policy-account authenticity), INV-18 (escrow does not
+launder eligibility), INV-19 (safe terminal path), INV-20 (quarantine grants no
+claim), INV-21 (offchain quote authenticity) and **INV-22 (exact confidential
+payment binding)**.
 
 ---
 
@@ -343,15 +385,36 @@ Verified working combination as of 2026-08-10: both programs build, 16 tests pas
 
 ## 11. Definition of done
 
-- [ ] Fresh clone sets up from the README.
-- [ ] Programs build reproducibly.
-- [ ] Required tests pass (happy path **and** adversarial).
-- [ ] A real local-validator or devnet settlement succeeds.
-- [ ] Both settlement legs reconcile exactly.
-- [ ] Deliberately malicious cases fail.
-- [ ] Frontend demonstrates the complete flow.
-- [ ] Explorer links / transaction signatures available.
-- [ ] Documentation matches the implementation.
-- [ ] No secrets or private keys committed.
-- [ ] Unsupported features labelled, not simulated.
-- [ ] Owner can explain the product and its main security invariants.
+Marked against the release run of 2026-08-12. A box is only ticked if it was
+executed and observed, never if it merely looks true.
+
+- [x] Fresh clone sets up from the README — `bash scripts/verify.sh` builds the
+      programs from source and needs nothing outside the repository.
+- [x] Programs build reproducibly — pinned toolchain, committed `Cargo.lock`,
+      zero warnings.
+- [x] Required tests pass, happy path **and** adversarial — 188 workspace, 17
+      verifier, 68 frontend.
+- [x] A real local-validator settlement succeeds — 20/20 claims.
+- [x] Both settlement legs reconcile exactly — the seller decrypts exactly the
+      agreed price with their own key; the buyer decrypts the residual with
+      theirs; the buyer cannot read the seller's balance.
+- [x] Deliberately malicious cases fail — three INV-22 attacks, a replay, a
+      withdrawal replay and a premature reclaim, each rejected **by name**.
+- [x] Frontend demonstrates the complete flow — 13 routes and a twelve-step
+      guided demo including the underpayment refusal.
+- [x] Transaction signatures available — every measured transaction in
+      `artifacts/m4-integrated-settlement.json` carries its real signature from
+      the isolated validator.
+- [x] Documentation matches the implementation — reconciled in this revision.
+- [x] No secrets or private keys committed — `scripts/secret-scan.sh`, run
+      locally and in CI.
+- [x] Unsupported features labelled, not simulated — the local-validator adapter
+      reports `unavailable`; discovery is labelled `Demo`.
+- [ ] **Explorer links** — these require a public cluster and there is none.
+- [ ] **A public-cluster deployment and an externally reproducible live
+      demonstration.** This is the only substantive box left, and it is what
+      separates a pre-deployment release candidate from a finished one.
+- [ ] Owner can explain the product and its main security invariants — the
+      material for this is `docs/FOUNDER_WALKTHROUGH.md` and
+      `docs/DEMO_SCRIPT.md`; whether it is true is not something a repository
+      can assert.

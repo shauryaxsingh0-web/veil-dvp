@@ -36,16 +36,16 @@ discards every account write it made. Put both transfers in one transaction and
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│  apps/web  ·  Next.js 16 + React 19 + Wallet Standard                │
-│  overview │ roles │ registry │ quote │ settle │ receipt │ attack lab  │
+│  apps/web  ·  Next.js 16 + React 19                                  │
+│  home │ market │ settlements │ assets │ how-it-works │ demo           │
 └───────────────┬──────────────────────────────────────────────────────┘
-                │  @solana/kit 7 · @anchor-lang/core 1.1.2
-                │  @solana/zk-sdk (WASM proof generation)
-                ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│  packages/client   typed instruction builders, PDA derivation        │
-│  packages/shared   terms-hash encoding shared by client and tests    │
-└───────────────┬──────────────────────────────────────────────────────┘
+                │  the typed VeilAdapter boundary (lib/adapter/)
+                │  demo · deterministic   |   local-validator · NOT WIRED
+                │
+                │  NOTE: no chain connection exists today. Wiring the real
+                │  adapter needs browser proof generation — solana-zk-sdk
+                │  7.0.1 compiled to WebAssembly — because the 4.0.0 family
+                │  the programs pin cannot produce accepted proofs.
                 ▼
 ╔══════════════════════════════════════════════════════════════════════╗
 ║  SOLANA (localnet / devnet)                                          ║
@@ -342,23 +342,29 @@ cash and **document the measured constraint** rather than faking it.
 
 ```
 veil-dvp/
-├── apps/web/              Next.js frontend
+├── apps/web/              Next.js frontend — 13 routes, 68 tests
 ├── programs/
-│   ├── veil-settlement/   quote lifecycle + atomic DvP
+│   ├── veil-settlement/   quote lifecycle + atomic DvP + INV-22 binding
 │   └── eligibility-hook/  Token-2022 transfer hook
-├── packages/
-│   ├── client/            typed instruction builders
-│   ├── shared/            terms-hash encoding, shared types
-│   └── test-utils/        TS fixtures
 ├── tests/                 Rust test crate (veil-tests)
 │   ├── src/lib.rs         LiteSVM fixtures
-│   ├── unit/              pure logic
+│   ├── src/bin/integrated.rs  the real-validator settlement harness
+│   ├── unit/              pure logic and property tests
 │   ├── integration/       happy paths
 │   ├── adversarial/       attacks that must fail
-│   └── confidential/      proof flows (validator, not LiteSVM)
-├── scripts/               seed, demo, deploy verification
+│   └── confidential/      layout, binding, encoding parity, guards
+├── tools/                 out-of-workspace crates (own lockfiles)
+├── scripts/               verification, secret scan, M4 evidence runs
+├── artifacts/             measured evidence, committed
 └── docs/
 ```
+
+**`packages/` is empty scaffolding.** The directories `client`, `shared` and
+`test-utils` were created by the initial Anchor layout and never filled: nothing
+is tracked in them and nothing imports them. The separate TypeScript client they
+were meant to hold was never needed, because the integrated harness encodes
+instructions from the programs' **own Rust types**, which is strictly better —
+there is no second definition to drift out of sync with the deployed bytecode.
 
 `tests/` is a real Cargo crate whose `Cargo.toml` declares explicit `[[test]]`
 targets pointing into the four category directories. Cargo's default would put

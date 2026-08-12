@@ -1,10 +1,10 @@
 # Veil DvP — Security Invariants
 
-These twenty-one invariants are **acceptance conditions**, not aspirations.
+These twenty-two invariants are **acceptance conditions**, not aspirations.
 
 Rules of engagement:
 
-1. Every invariant has an ID, `INV-01` … `INV-21`.
+1. Every invariant has an ID, `INV-01` … `INV-22`.
 2. Every invariant names the code that enforces it and the test that proves it.
 3. **An invariant with no passing test is not implemented.** The status column may not read
    `✅ Enforced` until a test has been executed and observed to pass.
@@ -19,8 +19,22 @@ function does **not** mean quote terms are enforced — it means the hash is
 injective. The invariant is only `✅` when an end-to-end test shows the *attack*
 failing against the real program.
 
-**Last verified:** 2026-08-10, M3. `cargo test --workspace` → **104 passed, 0 failed**, against bytecode from a fully clean SBF rebuild.
-`cargo fmt --check` and `cargo clippy -D warnings` both clean.
+**Last verified:** 2026-08-12, M4. Executed and observed in this release run:
+
+- `cargo test --workspace` → **188 passed, 0 failed**, against bytecode from a
+  clean SBF rebuild.
+- `cargo test --locked --manifest-path tools/m4-balance-verifier/Cargo.toml` →
+  **17 passed**.
+- `bash scripts/verify.sh --full` → **21 checks pass**, including a complete
+  confidential settlement on an isolated local validator with **20/20 claims**
+  holding (`artifacts/m4-integrated-settlement.json`).
+- `cargo fmt --check` and `cargo clippy --workspace --all-targets -D warnings`
+  both clean; `anchor build` emits zero warnings.
+
+Two invariants changed status in this milestone: **INV-12 is now enforced** (it
+was `⬜ Not started` through M3, because confidential settlement did not exist),
+and **INV-10 is now enforced** (the property tests it was waiting for are in
+`tests/unit/properties.rs`). **INV-22 is new.** Nothing was downgraded.
 
 ---
 
@@ -181,10 +195,14 @@ for `quote.cash_mint`. Both are derived in-program and compared.
 casts that can truncate a financial amount.
 
 **Enforced in:** `programs/veil-settlement/src/math.rs`, `Cargo.toml` release profile.
-**Proven by:** `tests/unit/math.rs` including `u64::MAX` boundary cases, plus a proptest that
-`checked_*` never wraps.
+**Proven by:** the module's own unit tests for `u64`/`i64` boundary cases, plus
+**property tests over randomised inputs** in `tests/unit/properties.rs` —
+`checked_add_never_wraps`, `checked_sub_never_wraps`, `checked_mul_never_wraps`,
+`checked_i64_arithmetic_never_wraps`. Each asserts the helper's result against
+the value computed in a wider type, so a wrap is detected rather than assumed
+impossible.
 
-**Status:** 🟠 Partial
+**Status:** ✅ Enforced
 
 ---
 
@@ -209,16 +227,55 @@ the correct size but wrong discriminator.
 
 > Confidential proof data must correspond to the intended source, destination and transfer.
 
-**Mechanism.** The proof-context accounts produced by the ZK ElGamal Proof program encode the
-source and destination ElGamal pubkeys and the ciphertexts. The settlement program checks that the
-context accounts' recorded pubkeys equal those of the quote's bound accounts before invoking the
-confidential transfer, and that the context authority is the expected signer.
+**Mechanism.** A proof-context account is only meaningful because the ZK ElGamal
+Proof program vouched for it, and that is only true if the ZK program *owns* it.
+`read_proof_context` therefore checks three things before a single byte is
+trusted — owner is `ZK_ELGAMAL_PROOF_PROGRAM_ID`, length is at least the layout's
+size, and the `proof_type` discriminant is the expected one — and only then hands
+back the context body.
 
-**Enforced in:** `programs/veil-settlement/src/instructions/settle_confidential_cash.rs`
-**Proven by:** `tests/confidential/proof_binding.rs` — a valid proof generated for a *different*
-recipient, and a stale context account from a previous transfer.
+On top of that, `settle_confidential` binds each context to *this* transfer by
+reading the ElGamal keys off the two real token accounts and comparing:
 
-**Status:** ⬜ Not started
+| Context | Bound field | Compared against |
+|---|---|---|
+| Ciphertext-commitment equality | `pubkey` (bytes 0..32) | the **cash vault's** ElGamal key |
+| Grouped-ciphertext validity | `first_pubkey` (0..32) | the **cash vault's** ElGamal key |
+| Grouped-ciphertext validity | `second_pubkey` (32..64) | the **seller's** ElGamal key |
+| Batched range | — | carries no key; ownership, type and length are all Veil can check, and Token-2022 ties it to the other two |
+
+Checking `second_pubkey` is what stops a proof built for a **different
+recipient** from being replayed into this settlement.
+
+Token-2022 re-checks all of this itself. Doing it in Veil as well is not
+redundant ceremony: a mismatch fails with a Veil error that *names which proof
+was wrong*, and it keeps the binding explicit at the one place a reader looks to
+understand what a Veil settlement guarantees.
+
+**Enforced in:** `programs/veil-settlement/src/instructions/settle_confidential.rs`
+(`read_proof_context`, `elgamal_pubkey_of`, and the tagged block in
+`handle_settle_confidential`).
+
+**Proven by:**
+- `tests/confidential/binding.rs` — `wrong_proof_type_is_rejected`,
+  `wrong_proof_program_owner_is_rejected`, `truncated_context_is_rejected`,
+  `another_destination_key_is_rejected`, `another_vault_key_is_rejected`,
+  `another_destination_ciphertext_is_rejected`.
+- `tests/confidential/escrow_guards.rs` —
+  `a_proof_context_not_owned_by_the_zk_program_is_rejected`,
+  `guards_are_checked_before_the_untrusted_account_is_read`.
+- **On a real validator:** attack 3 of the INV-22 set states the binding proof
+  under a third party's ElGamal key and is rejected with
+  `AmountBindingDestinationKeyMismatch`, balances unchanged
+  (`artifacts/m4-integrated-settlement.json`).
+
+**Status:** ✅ Enforced
+
+> **Note on a corrected tag.** Through M4 the enforcement block in
+> `settle_confidential.rs` was commented `// INV-21` — a copy error, since
+> INV-21 is the offchain-RFQ invariant and has nothing to do with proof
+> contexts. That made `rg "INV-12" programs/` find only `error.rs` and wrongly
+> suggest the invariant was unenforced. The tag now reads `INV-12`.
 
 ---
 
@@ -432,36 +489,154 @@ expired expiry. Control: `tests/integration/rfq.rs`.
 
 ---
 
+## INV-22 — Exact confidential payment binding
+
+> The confidential amount actually transferred to the seller equals **exactly**
+> the amount committed in the signed quote. A buyer cannot take delivery while
+> underpaying.
+
+**Why this needs its own invariant.** The three standard confidential-transfer
+proofs establish that the transfer is *well formed*: the sender owns the balance,
+the ciphertexts are consistent under all three keys, and no value is created.
+**None of them binds the transferred amount to anything agreed earlier.** Without
+INV-22 a buyer could settle a confidential quote while underpaying, and only the
+seller's own later decryption would reveal it. That is a delivery-versus-payment
+failure, not a privacy nicety.
+
+**Mechanism.** A fourth proof context, `CiphertextCiphertextEquality`
+(discriminant 2, 225-byte account), plus five checks in
+`confidential_binding::verify_amount_binding`:
+
+1. the context is owned by the ZK ElGamal Proof program, is at least 225 bytes,
+   and has `proof_type == 2`;
+2. `first_pubkey` equals the **cash vault's** ElGamal key (the buyer's);
+3. `second_pubkey` equals the **seller's** ElGamal key;
+4. `first_ciphertext` **byte-equals `quote.cash_commitment`** — this is what ties
+   the proof to the immutable signed quote, which has been inside the terms hash
+   since creation (INV-03);
+5. `second_ciphertext` byte-equals the transfer's own destination ciphertext,
+   **recombined on chain** from the validity context's low and high halves:
+   `ct = ct_lo + ct_hi · 2¹⁶`, using `solana-curve25519` ristretto operations
+   (2 × `multiply_ristretto`, 2 × `add_ristretto`), with the destination handles
+   extracted at bytes `64..96` because a grouped ciphertext orders its handles
+   `source, destination, auditor`.
+
+Step 5 is the load-bearing one. Without it a buyer can supply an equality proof
+that is entirely **true and entirely irrelevant** — about a transfer that is not
+the one being submitted.
+
+**The protocol consequence, stated rather than hidden.** Building this proof
+requires the secret key for `first` *and* the opening for `second`, which only
+the buyer holds. So `quote.cash_commitment` must be the agreed price encrypted
+under the **buyer's** vault key — and the seller therefore **cannot decrypt it**.
+The seller must verify it off chain before signing, by receiving `(amount,
+opening)` from the buyer and recomputing the ciphertext. That off-chain reveal is
+a real protocol requirement, it is implemented in `tests/src/bin/integrated.rs`,
+and the harness also asserts that a *different* amount fails to reproduce the
+commitment, so the check is not vacuous. Once the seller signs, the commitment is
+immutable.
+
+**Enforced in:** `programs/veil-settlement/src/confidential_binding.rs`
+(`verify_amount_binding`), called from
+`instructions/settle_confidential.rs::handle_settle_confidential`.
+
+**Proven by:**
+- 17 host-side tests in `tests/confidential/binding.rs` plus 4 module unit tests
+  — including `underpayment_is_rejected`, `overpayment_is_rejected`,
+  `another_quote_commitment_is_rejected`,
+  `another_destination_ciphertext_is_rejected`,
+  `recombination_matches_an_independently_generated_ciphertext` (the expected
+  value is computed with `curve25519-dalek` directly, so it does not come from
+  the code under test), and
+  `no_plaintext_amount_is_derivable_from_the_bound_values`.
+- **Three attacks executed against the real deployed program**, on the same live
+  quote that then settles correctly:
+
+| # | Attack | Result |
+|---|---|---|
+| 1 | A fully coherent transfer of 90,000 instead of 95,000, with its own valid equality, validity and range proofs, and a binding proof that genuinely proves what it claims | rejected · `AmountBindingCommitmentMismatch` |
+| 2 | The **honest** binding proof — truly about the agreed price — paired with the cheaper transfer | rejected · `AmountBindingTransferMismatch` |
+| 3 | Correct commitment and correct price, binding proof stated under a third party's ElGamal key | rejected · `AmountBindingDestinationKeyMismatch` |
+
+Balances and ciphertexts are byte-identical after every attack, and each
+rejection names its own binding failure. **Attack 1 is the one that matters:**
+nothing cryptographic is wrong with the submission — every proof verifies and the
+ZK program accepts all four contexts. It is the quote's immutable commitment that
+refuses it.
+
+A constraint discovered while building the honest path, worth recording because
+it shapes how an attack must be written:
+`build_ciphertext_ciphertext_equality_proof_data` **refuses to build** on
+inconsistent inputs — it checks that `first_ciphertext` decrypts to `amount`
+under `first_keypair`, and that `second_ciphertext` is `second_pubkey`'s
+encryption of `amount` under `second_opening`. An attacker cannot simply lie to
+the prover; attack 1 has to change the commitment it proves about, and attack 2
+has to reuse a context built for another transfer.
+
+**Cost, measured rather than assumed:** one extra account and one extra
+proof-context transaction. `settle_confidential` is **977 B** (21 accounts, 7
+writable) leaving 255 B of margin, and **116,741–197,741 CU** across runs of
+identical code — the `find_program_address` bump-miss spread, not INV-22
+variance. Worst observed is 2,259 CU under the 200,000 default, so an explicit
+`SetComputeUnitLimit` is mandatory.
+
+Full derivation from pinned crate source: [`INV22_DESIGN.md`](./INV22_DESIGN.md).
+
+**Status:** ✅ Enforced
+
+---
+
 ## Traceability matrix
 
 | Invariant | Program code | Test file | Status | What is actually proven today |
 |---|---|---|---|---|
-| INV-01 Atomicity | `settle_public.rs` | `adversarial/settlement.rs`, `adversarial/hook.rs` | ✅ | As M1, **plus** re-proven with a hook-enabled bond: `hooked_settlement_is_discarded_when_the_transaction_fails`, and a hook veto on the bond leg leaves the cash leg uncommitted. |
-| INV-02 Conservation | all settle paths | `integration/settlement.rs` | ✅ | Σ bonds and Σ cash across both parties **and both vaults** are identical before and after settlement. |
-| INV-03 Exact terms | `state/quote.rs`, `settle_public.rs` | `adversarial/settlement.rs` | 🟠 | Hash proven injective over all 12 bound fields; recomputed and compared on the settle path; substituted mint rejected. The `TermsHashMismatch` branch itself is unreachable while the account constraints fire first — a direct test needs M3's offchain quotes. |
-| INV-04 Authorization | account structs | `adversarial/settlement.rs` | ✅ | A third party cannot settle, accept or cancel; the seller cannot cancel after acceptance; a non-admin cannot pause. |
+| INV-01 Atomicity | `settle_public.rs`, `settle_confidential.rs` | `adversarial/settlement.rs`, `adversarial/hook.rs` | ✅ | Both legs in one instruction. Forced leg-two failure leaves balances byte-identical; a hook veto on the bond leg leaves the cash leg uncommitted. Re-proven on a validator for the confidential path. |
+| INV-02 Conservation | all settle paths | `integration/settlement.rs` | ✅ | Σ bonds and Σ cash across both parties **and both vaults** identical before and after. The programs contain no `mint_to` or `burn` CPI at all. |
+| INV-03 Exact terms | `state/quote.rs`, every settle path | `adversarial/settlement.rs`, `unit/properties.rs`, `confidential/binding.rs` | 🟠 | Hash proven injective over all bound fields, including under randomised property tests (`distinct_terms_never_collide`, `a_single_bit_flip_changes_the_hash`, `transposing_same_width_fields_changes_the_hash`). Recomputed and compared on every settle path; substituted mint rejected; the confidential commitment is proven to be inside the fingerprint. **The `TermsHashMismatch` branch itself remains unreachable** — account constraints fire first — so it is defence in depth, not independently exercised evidence. |
+| INV-04 Authorization | account structs | `adversarial/settlement.rs`, `adversarial/confidential_lifecycle.rs` | ✅ | A third party cannot settle, accept or cancel; the seller cannot cancel after acceptance; a non-admin cannot pause; **only the buyer may prepare the escrow or withdraw the residual**. |
 | INV-05 Eligibility | `eligibility-hook/src/{policy,instructions/execute}.rs` | `adversarial/hook.rs`, `integration/hook.rs` | ✅ | Unapproved sender and destination, revoked sender and destination, and expired approval all fail a **real Token-2022 transfer**, each with the exact error and an unchanged balance. Every case has a passing control. |
-| INV-06 Single execution | `settle_public.rs` | `adversarial/settlement.rs` | ✅ | Replaying a settled quote fails, moves nothing, and does not double-count `quotes_settled`. A duplicate `quote_id` fails at PDA creation. Double acceptance fails. |
-| INV-07 Expiry | all settle paths | `adversarial/settlement.rs` | ✅ | Clock warped to exactly `expiry`: both settle and accept fail, balances unchanged. Boundary confirmed exclusive. |
-| INV-08 No substitution | account structs, ELAM | `adversarial/settlement.rs`, `adversarial/hook.rs` | 🟠 | Substituted mint, substituted participant record, foreign registry and omitted hook accounts all rejected. A substituted *token program* is still untested. |
-| INV-09 No arbitrary destination | account structs | `adversarial/settlement.rs` | ✅ | Delivery to an attacker-owned bond account fails; payment to an attacker-owned cash account fails; attacker balances stay at 0. |
-| INV-10 Safe arithmetic | `math.rs` | `programs/veil-settlement` unit tests | 🟠 | Helpers reject `u64`/`i64` boundary overflow and are used on the counter paths. `overflow-checks = true`. No property/fuzz test yet (M6). |
-| INV-11 PDA integrity | account structs | `integration/config.rs` | 🟠 | Canonical bumps stored at init and reused via `bump = account.bump`. A non-canonical-bump attack test is still missing. |
-| INV-12 Proof binding | `settle_confidential_cash.rs` | `confidential/` | ⬜ | Not started (M4). `create_quote` rejects `ConfidentialCash` with `ConfidentialNotImplemented` rather than pretending. |
-| INV-13 Rollback | single-instruction design | `adversarial/settlement.rs`, `adversarial/hook.rs` | ✅ | Whole-snapshot equality, not a spot check. The critical M2 case: revoking the buyer *after* their cash is escrowed makes settlement fail at the bond leg, and the cash leg is proven not to have moved. |
-| INV-14 No hidden custody | vault design, `reclaim_escrow`, `close_quote` | `integration/lifecycle.rs`, `adversarial/lifecycle.rs` | ✅ | Every terminal path now closes both vaults and the quote, with rent returned and proven to increase the seller's lamports. Escrow is per-quote, never a wallet delegate. `close_quote` refuses while a vault is open, so the vaults' authority can never be destroyed out from under them. |
-| INV-15 Upgrade transparency | docs + UI | `scripts/verify-deployment.ts` | ⬜ | Not started (M6). |
-| INV-19 Safe terminal path | `expire_quote`, `reclaim_escrow`, `close_quote`, quarantine | `integration/lifecycle.rs` | ✅ | Every reachable state has a proven route that returns assets and closes the quote, including the compliance-deadlock case. |
-| INV-20 Quarantine grants no claim | `quarantine_escrow.rs`, `release_quarantine.rs` | `adversarial/lifecycle.rs` | ✅ | Admin cannot choose the beneficiary, the destination, or withdraw. Nine adversarial tests. |
-| INV-21 Offchain quote authenticity | `rfq.rs`, `create_quote_signed.rs` | `adversarial/rfq.rs` | ✅ | Native Ed25519 precompile + instruction-sysvar introspection. 16 adversarial cases including the cross-instruction reference attack. |
+| INV-06 Single execution | `settle_public.rs`, `settle_confidential.rs` | `adversarial/settlement.rs` + validator | ✅ | Replaying a settled quote fails and moves nothing; duplicate `quote_id` fails at PDA creation; double acceptance fails. On a validator, **a replay with the identical four-proof set is rejected**, and so is a replayed withdrawal. |
+| INV-07 Expiry | all settle paths | `adversarial/settlement.rs`, `adversarial/confidential_lifecycle.rs` | ✅ | Clock warped to exactly `expiry`: settle, accept and **prepare** all fail, balances unchanged. Boundary confirmed exclusive. |
+| INV-08 No substitution | account structs, ELAM | `adversarial/settlement.rs`, `adversarial/hook.rs`, `adversarial/confidential_lifecycle.rs` | 🟠 | Substituted mint, substituted participant record, foreign registry, omitted hook accounts and **a substituted vault that does not resolve** are all rejected. **A substituted _token program_ is still untested** — see `docs/LIMITATIONS.md`. |
+| INV-09 No arbitrary destination | account structs | `adversarial/settlement.rs`, `adversarial/confidential_lifecycle.rs` | ✅ | Delivery to an attacker-owned bond account fails; payment to an attacker-owned cash account fails; **the confidential residual cannot be redirected to another account**; attacker balances stay at 0. |
+| INV-10 Safe arithmetic | `math.rs`, release profile | `unit/properties.rs`, module unit tests | ✅ | `overflow-checks = true`, and **property tests over randomised inputs** assert `checked_add`/`sub`/`mul` and the `i64` helpers never wrap, each checked against a wider-type computation. |
+| INV-11 PDA integrity | account structs | `integration/config.rs`, `unit/seed_parity.rs` | 🟠 | Canonical bumps stored at init and reused via `bump = account.bump`; the hook's and the settlement program's `"vault"` seed constants are asserted unable to drift apart. **A non-canonical-bump attack test is still missing.** |
+| INV-12 Proof binding | `settle_confidential.rs` | `confidential/binding.rs`, `confidential/escrow_guards.rs` + validator | ✅ | Context owner, length and `proof_type` all checked before any byte is trusted; equality and validity contexts bound to the vault's and the seller's ElGamal keys. Wrong type, wrong owner, truncated context, foreign vault key and foreign destination key are each rejected by name. **Was `⬜` through M3 because confidential settlement did not exist.** |
+| INV-13 Rollback | single-instruction design | `adversarial/settlement.rs`, `adversarial/hook.rs` | ✅ | Whole-snapshot equality, not a spot check. The critical case: revoking the buyer *after* their cash is escrowed makes settlement fail at the bond leg, and the cash leg is proven not to have moved. On a validator, all three INV-22 attacks leave balances **and ciphertexts** byte-identical. |
+| INV-14 No hidden custody | vault design, `reclaim_escrow`, `close_quote` | `integration/lifecycle.rs`, `adversarial/lifecycle.rs` + validator | ✅ | Every terminal path closes both vaults and the quote with rent returned. Escrow is per-quote, never a wallet delegate — **`no delegate exists anywhere` is asserted on a real validator**, including on a confidential vault owned by a PDA. `close_quote` refuses while a vault is open. |
+| INV-15 Upgrade transparency | docs + UI | `scripts/verify-deployment.ts` | ⬜ | **Not started, and not startable yet** — it asserts a deployed program's on-chain upgrade authority, and no program has ever been deployed to a public cluster. Blocked on deployment, not on effort. |
+| INV-16 Non-bypassability | `policy.rs::assert_transferring` | `adversarial/hook.rs` | ✅ | Direct Token-2022 transfers by unapproved parties fail; invoking the hook outside a real transfer fails with `ProgramCalledOutsideOfTransfer`. Control: an authorised direct transfer succeeds. |
+| INV-17 Policy-account authenticity | ELAM init, `execute.rs`, `policy.rs` | `adversarial/hook.rs` | ✅ | Substituted participant, foreign registry and omitted accounts all rejected. **Carries a documented caveat:** Token-2022 v10 resolves the ELAM itself and pre-empts the hook's own re-check, so layer 2 is defence in depth rather than a reachable path. |
+| INV-18 Escrow does not launder eligibility | `policy.rs::{is_settlement_vault,authorize_side}` | `adversarial/hook.rs` | ✅ | Vaults recognised structurally, and the exemption is one-sided: revoking the buyer blocks settlement and rolls everything back; revoking the seller blocks the cancel refund. |
+| INV-19 Safe terminal path | `expire_quote`, `reclaim_escrow`, `close_quote`, quarantine, `withdraw_confidential_escrow` | `integration/lifecycle.rs`, `adversarial/confidential_lifecycle.rs` + validator | ✅ | Every reachable state has a proven route that returns assets and closes the quote, **now including the prepared-confidential case**: the residual is withdrawn, both vaults close and the quote closes, all rent recovered. Reclaiming a confidential vault before withdrawing is refused **by name**. Expiry of a confidential quote moves nothing. |
+| INV-20 Quarantine grants no claim | `quarantine_escrow.rs`, `release_quarantine.rs` | `adversarial/lifecycle.rs` | ✅ | Nine adversarial tests: the admin cannot choose the beneficiary, the destination, or withdraw. On a prepared confidential vault the admin gets `NothingToQuarantine` — **a confidential balance cannot be seized.** |
+| INV-21 Offchain quote authenticity | `rfq.rs`, `create_quote_signed.rs` | `adversarial/rfq.rs` | ✅ | Native Ed25519 precompile plus instruction-sysvar introspection. 16 adversarial cases including the cross-instruction reference attack and non-canonical offsets. |
+| INV-22 Exact payment binding | `confidential_binding.rs`, `settle_confidential.rs` | `confidential/binding.rs` + validator | ✅ | 17 host tests plus 4 module unit tests, and **three underpayment attacks rejected against the real deployed program on the same live quote that then settles correctly**, each naming its own binding failure, with balances and ciphertexts unchanged. |
 
-**Thirteen invariants are now enforced with adversarial evidence** (INV-01, 02,
-04, 05, 06, 07, 09, 13, 14, 16, 17, 18, 19, 20 — with INV-17 carrying a
-documented caveat about which layer is reachable). Four remain partial
-(INV-03, 08, 10, 11) and two not started (INV-12, INV-15).
+### Where that leaves the set
 
-Note that during M1 the negative tests initially all passed *vacuously* because
+**Nineteen invariants are enforced with adversarial evidence** — INV-01, 02, 04,
+05, 06, 07, 09, 10, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22 (with INV-17 carrying
+its documented caveat about which layer is reachable).
+
+**Three remain partial**, each for a specific and stated reason rather than for
+want of attention:
+
+| Invariant | What is missing | Why it is not merely undone |
+|---|---|---|
+| INV-03 | A directly-exercised `TermsHashMismatch` | Account constraints fire first, so the branch is unreachable on the settle path. Reaching it needs a path where the accounts are valid but the terms are not. |
+| INV-08 | A substituted **token program** | The `token_program` address is constrained, but no test passes a different one. This is a genuine gap and is small. |
+| INV-11 | A non-canonical-bump attack | Bumps are stored at init and reused, so the attack should fail — *should* is exactly the word this project does not accept. |
+
+**One is not started and cannot be:** INV-15 asserts a deployed program's
+on-chain upgrade authority, and nothing has been deployed to a public cluster.
+
+### A methodological note that still applies
+
+During M1 the negative tests initially all passed **vacuously**, because
 `settle_public` was failing for an unrelated reason. That is why every "must
 fail" test in this suite is paired with a control proving the operation succeeds
-when the attacked condition is removed, and why the M2 suite asserts the **exact
-error** rather than merely `is_err()`.
+when the attacked condition is removed, and why the suite asserts the **exact
+error** rather than merely `is_err()`. The same discipline is why the INV-22
+attacks run against the *same live quote* that then settles correctly: a refusal
+is only evidence if the thing refusing is demonstrably capable of accepting.
