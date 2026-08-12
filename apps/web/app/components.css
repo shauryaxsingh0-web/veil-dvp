@@ -104,7 +104,9 @@
   font-size: var(--text-base);
 }
 
-.nav__toggle {
+/* Qualified with `.btn` because the button layer is declared later in this
+   file and would otherwise win on source order at equal specificity. */
+.btn.nav__toggle {
   display: none;
 }
 
@@ -112,7 +114,7 @@
   .nav--desktop {
     display: none;
   }
-  .nav__toggle {
+  .btn.nav__toggle {
     display: inline-flex;
   }
   .nav--mobile[data-open="true"] {
@@ -419,7 +421,6 @@
   align-items: center;
   gap: var(--space-2);
   list-style: none;
-  margin: 0;
   padding: 0;
 }
 
@@ -487,7 +488,6 @@
 
 .timeline {
   list-style: none;
-  margin: 0;
   padding: 0;
 }
 
@@ -569,7 +569,6 @@
 .datalist {
   display: grid;
   gap: var(--space-4);
-  margin: 0;
 }
 
 .datalist__row {
@@ -871,4 +870,88 @@ a.rows__item:hover {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+/* ----------------------------------------------------------- hero actions --
+   Stacked buttons on a phone should agree on width; two different widths reads
+   as an accident rather than a hierarchy. */
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+@media (max-width: 560px) {
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* ------------------------------------------------------------ form layout -- */
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+/* A native select needs room for its own chevron, or a long option name is
+   clipped by the browser rather than by our layout. */
+select.field__control {
+  padding-right: var(--space-7);
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%238a8579' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--space-4) center;
+  text-overflow: ellipsis;
+}
+
+.form-actions {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media (max-width: 560px) {
+  .form-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+/* ------------------------------------------------------------- check row -- */
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--line);
+}
+.check:last-child {
+  border-bottom: none;
+}
+.check__icon {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.125rem;
+}
+.check__main {
+  min-width: 0;
+  flex: 1;
+}
+.check__title {
+  font-weight: 550;
+}
+
+/* A link styled as a button cannot use :disabled, so it opts into the same
+   treatment explicitly. `aria-disabled` carries the meaning for assistive tech;
+   the click handler is what actually prevents navigation. */
+.btn--disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

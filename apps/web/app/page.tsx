@@ -38,7 +38,7 @@ export default async function HomePage() {
           </p>
         </div>
 
-        <div className="row row--wrap">
+        <div className="hero-actions">
           <Link href="/settlements/new" className="btn btn--primary btn--lg">
             Create settlement
           </Link>

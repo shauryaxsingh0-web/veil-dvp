@@ -173,6 +173,14 @@ p {
   text-wrap: pretty;
 }
 
+/* Element-level so the `.stack-*` utilities (a class, and therefore more
+   specific) still control the space between siblings. */
+dl,
+ol,
+ul {
+  margin: 0;
+}
+
 a {
   color: inherit;
   text-decoration: none;
