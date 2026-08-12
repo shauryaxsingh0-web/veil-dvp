@@ -20,7 +20,7 @@ valid work; that work was kept, not discarded.
 
 ## 2. Current phase
 
-**Phases 2, 3, 4 and 4B COMPLETE.** Phase 2 was the real integrated confidential
+**Phases 2, 3, 4, 4B, 5 and 6 COMPLETE.** Phase 2 was the real integrated confidential
 settlement; Phase 3 was proving INV-22 by attack. Both are done.
 
 A confidential delivery-versus-payment now executes end to end against the two
@@ -42,7 +42,9 @@ hold** on a real validator.
 
 ## 3. Current task
 
-**Phase 5: the security regression suite.** See §9.
+**Phase 7: rebuild `apps/web` to an exceptional standard.** This is the largest
+remaining piece and is ~30% of the final project. Nothing of it has been started;
+`apps/web` is still an untracked Next.js scaffold. See §9.
 
 ## 4. Completed checkpoint commits
 
@@ -66,18 +68,22 @@ hold** on a real validator.
 | `00b0592` | Docs: enforcement recorded; CU corrected to a range |
 | `fd805c2` | Docs: stale claim count |
 | `dab155b` | **Phase 4: `withdraw_confidential_escrow` — lifecycle terminates** |
+| `592309e` | **Phase 4B: terminal-route audit + the reclaim defect it found** |
+| `d8f43af` | **Phase 5: confidential adversarial suite + property tests** |
 
 ## 5. Tests currently passing
 
-- **166** workspace tests, 0 failed (was 141 at the start of this phase)
+- **188** workspace tests, 0 failed (was 141 at the start of this session)
 - **17** confidential balance-verifier tests
   (`cargo test --locked --manifest-path tools/m4-balance-verifier/Cargo.toml`)
 - `anchor build`: 0 warnings, 0 errors
 - fmt + clippy (`-D warnings`) clean across workspace and all three tool crates
 
-New this phase: 5 encoding-parity tests (`confidential/encoding_parity.rs`),
-9 confidential-quote tests (`confidential/quote.rs`), 11 escrow-guard tests
-(`confidential/escrow_guards.rs`).
+Added this session: 5 encoding-parity, 9 confidential-quote, 11 escrow-guard,
+12 confidential-lifecycle adversarial, 10 property tests.
+
+One command runs everything: `bash scripts/verify.sh` (17 checks, no validator
+needed) or `bash scripts/verify.sh --full` (adds the real settlement).
 
 ## 6. Exact measurements obtained
 
