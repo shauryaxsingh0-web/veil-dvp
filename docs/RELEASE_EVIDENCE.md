@@ -14,7 +14,7 @@ understood.
 | Node version | `v26.4.0` locally; CI pins Node 22 |
 | `npm ci` | Pass — 458 packages installed from the lockfile |
 | `npm run verify` | Pass — format, lint, types, tests and build |
-| Frontend tests | 72 passing across 8 suites |
+| Frontend tests | 75 passing across 9 suites |
 | Production build | Pass — Next.js 16.3.0 optimized build |
 
 ## Protocol proof

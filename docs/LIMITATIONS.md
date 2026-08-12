@@ -6,8 +6,8 @@ plainly rather than implied by omission.
 **Status as of 2026-08-12.** M0–M4 complete. A real confidential settlement
 executes end to end against an isolated local validator, INV-22 is enforced by
 executed attack, and the confidential lifecycle terminates. **188** workspace
-tests, **17** in the isolated confidential-balance verifier, **72** frontend
-tests across 8 suites, and **20/20** settlement claims.
+tests, **17** in the isolated confidential-balance verifier, **75** frontend
+tests across 9 suites, and **20/20** settlement claims.
 
 **Nothing has ever been deployed to a public cluster.** That is the single
 largest limitation on this page and the reason the project describes itself as a

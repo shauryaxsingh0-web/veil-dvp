@@ -369,7 +369,7 @@ instruction to call.
 |---|---|
 | Everything that needs no validator — 17 checks | `bash scripts/verify.sh` |
 | The same plus a real confidential settlement — 21 checks | `bash scripts/verify.sh --full` |
-| The web application — 72 tests, 8 suites | `cd apps/web && npm run verify` |
+| The web application — 75 tests, 9 suites | `cd apps/web && npm run verify` |
 | 188 Rust tests | `cargo test --workspace` |
 | 17 sealed-balance verifier tests | `cargo test --locked --manifest-path tools/m4-balance-verifier/Cargo.toml` |
 

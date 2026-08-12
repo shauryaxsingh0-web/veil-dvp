@@ -379,7 +379,11 @@ agave-install init 4.1.2   # newer runtime, for the validator
 agave-install init 3.1.10  # what anchor build wants
 ```
 
-Verified working combination as of 2026-08-10: both programs build, 16 tests pass.
+Verified working combination when this table was written (2026-08-10): both
+programs build and the suite passed at its then-size of 16 tests. **That count
+is historical and is left as written rather than edited in place** — the
+current figure is 188 workspace tests, and the authority for it is
+`cargo test --workspace`, not this paragraph.
 
 ---
 

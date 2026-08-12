@@ -48,7 +48,7 @@ Everything in this section was **executed and observed** in the release run of
 |---|---|
 | `bash scripts/verify.sh` | **PASS — 17 checks** |
 | `bash scripts/verify.sh --full` | **PASS — 21 checks**, including a real settlement |
-| `cd apps/web && npm run verify` | **PASS** — prettier, eslint, tsc, 72 tests, `next build` |
+| `cd apps/web && npm run verify` | **PASS** — prettier, eslint, tsc, 75 tests, `next build` |
 
 ### The counts
 
@@ -56,7 +56,7 @@ Everything in this section was **executed and observed** in the release run of
 |---|---|
 | Rust workspace tests | **188**, 0 failed |
 | Confidential-balance verifier tests (out of workspace) | **17** |
-| Frontend tests / suites | **72 / 8** |
+| Frontend tests / suites | **75 / 9** |
 | Integrated settlement claims | **20 / 20** |
 | Security invariants | **22**: 18 enforced, 3 partial, 1 blocked on deployment |
 | Public product destinations | **5** |

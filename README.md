@@ -261,7 +261,7 @@ observed during the release run.
 | Both programs build with zero warnings | `anchor build --ignore-keys` in `scripts/verify.sh` |
 | **188** Rust workspace tests pass | `cargo test --workspace` |
 | **17** confidential-balance verifier tests pass | out-of-workspace crate, own lockfile |
-| **72** frontend tests across **8** suites pass | `cd apps/web && npm run verify` |
+| **75** frontend tests across **9** suites pass | `cd apps/web && npm run verify` |
 | Format, lint (`-D warnings`), typecheck, production build all clean | both gates |
 | A complete confidential DvP executes end to end on a real validator | `scripts/verify.sh --full` |
 | **20/20** settlement claims hold | `artifacts/m4-integrated-settlement.json` |
@@ -506,7 +506,7 @@ Design derivation, read from pinned crate source:
 |---|---|---|
 | Rust workspace (unit · integration · adversarial · confidential) | **188** | `cargo test --workspace` |
 | Confidential-balance verifier (out of workspace, own lockfile) | **17** | `cargo test --locked --manifest-path tools/m4-balance-verifier/Cargo.toml` |
-| Frontend (8 suites) | **72** | `cd apps/web && npm run test` |
+| Frontend (9 suites) | **75** | `cd apps/web && npm run test` |
 | Integrated settlement claims, on a real validator | **20/20** | `bash scripts/verify.sh --full` |
 
 ### Measurements
@@ -698,7 +698,7 @@ The frontend has its own single gate:
 cd apps/web && npm run verify
 ```
 
-Prettier, ESLint, `tsc --noEmit`, 72 tests, and a production `next build`. The
+Prettier, ESLint, `tsc --noEmit`, 75 tests, and a production `next build`. The
 same command runs in CI on Node 22.
 
 > **The one thing that needs the network.** `--full` clones the real Token-2022
@@ -749,7 +749,7 @@ veil-dvp/
 │   ├── m4-balance-verifier/    confidential decryption (own lockfile)
 │   ├── m4-context-probe/       proof-context inspection
 │   └── m4-cpi-spike/           throwaway CPI feasibility program
-├── apps/web/               Next.js 16 simulated walkthrough, 72 tests
+├── apps/web/               Next.js 16 simulated walkthrough, 75 tests
 │   ├── app/                routes
 │   ├── components/         shell and UI primitives
 │   └── lib/adapter/        the typed VeilAdapter boundary

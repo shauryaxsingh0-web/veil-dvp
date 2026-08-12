@@ -128,8 +128,30 @@
     padding: 0 var(--space-4);
     gap: var(--space-3);
   }
-  .topbar__create--desktop {
+  /* Qualified with `.btn` for the same reason as `.nav__toggle` above, and it
+     was missed here: `.btn` is declared LATER in this file with
+     `display: inline-flex`, and at equal specificity source order wins. So the
+     unqualified selector lost, the 169px Create button stayed in the header on
+     a phone, and the whole bar overflowed by 94px — pushing the Menu button
+     entirely off-screen and making the navigation unreachable below 800px. */
+  .btn.topbar__create--desktop {
     display: none;
+  }
+}
+
+/* Narrow phones. At 375px the header still ran 3px wide, because the network
+   badge is `white-space: nowrap` and must stay that way — it is the label that
+   tells the reader these screens are simulated, and truncating it to save
+   three pixels would be the wrong trade every time. Tightening the header's own
+   padding and gap buys more room than the badge needs, and nothing else on the
+   page depends on that padding. */
+@media (max-width: 26rem) {
+  .topbar__inner {
+    padding: 0 var(--space-3);
+    gap: var(--space-2);
+  }
+  .topbar__end {
+    gap: var(--space-2);
   }
 }
 

@@ -23,8 +23,8 @@ against an isolated local validator with **no stand-ins anywhere** — no LiteSV
 no CPI spike, no `spl-token` CLI. INV-22 is enforced by executed attack and the
 confidential lifecycle terminates.
 
-`apps/web` is a clearly labelled simulated settlement walkthrough: **72 tests
-across 8 suites**, prettier / eslint / tsc / `next build` all clean. It sends no
+`apps/web` is a clearly labelled simulated settlement walkthrough: **75 tests
+across 9 suites**, prettier / eslint / tsc / `next build` all clean. It sends no
 Solana transaction.
 
 **Educational isolated-local-validator prototype for a Solana Hacker House London
@@ -36,7 +36,7 @@ application. Deadline 2026-08-31. Unaudited. Mock assets only. Never mainnet.**
 |---|---|
 | Rust workspace tests | **188** |
 | Confidential-balance verifier tests (out of workspace) | **17** |
-| Frontend tests / suites | **72 / 8** |
+| Frontend tests / suites | **75 / 9** |
 | Integrated settlement claims | **20 / 20** |
 | Security invariants | **22** (`INV-01`…`INV-22`) |
 | Public product destinations | **5** |
@@ -330,7 +330,7 @@ reasons (INV-03, 08, 11) and one is blocked on a deployment that has not happene
 
 ## Frontend — apps/web
 
-Next.js 16 / React 19, simulated settlement-only walkthrough, 72 tests. One gate:
+Next.js 16 / React 19, simulated settlement-only walkthrough, 75 tests. One gate:
 
 ```bash
 cd apps/web && npm run verify
