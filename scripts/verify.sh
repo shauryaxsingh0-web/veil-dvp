@@ -118,9 +118,15 @@ bold "Rust: format, build, lint, test"
 step "cargo fmt --all --check"                 cargo fmt --all -- --check
 # Programs must build before the tests: the LiteSVM suite loads the real .so
 # artifacts from target/deploy rather than mocking the programs.
-step "anchor build (programs + IDLs)"          anchor build
+# Program keypairs are deliberately untracked. `--ignore-keys` makes this gate
+# reproducible in a clean clone while the compiled programs still retain the
+# canonical `declare_id!` values committed in source.
+step "anchor build (programs + IDLs)"          anchor build --ignore-keys
 step "cargo clippy -D warnings"                cargo clippy --workspace --all-targets -- -D warnings
-step "cargo test --workspace"                  cargo test --workspace
+# Incremental artifacts are disposable and can be invalidated by another
+# worktree sharing the same repository metadata. Disable their reuse here so
+# the release gate depends only on source and locked dependencies.
+step "cargo test --workspace"                  env CARGO_INCREMENTAL=0 cargo test --workspace
 
 # The confidential-balance verifier is outside the workspace on its own
 # lockfile, because it must pin the family spl-token-cli 5.6.1 uses.

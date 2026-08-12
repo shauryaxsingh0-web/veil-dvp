@@ -258,7 +258,7 @@ observed during the release run.
 
 | Claim | Evidence |
 |---|---|
-| Both programs build with zero warnings | `anchor build` in `scripts/verify.sh` |
+| Both programs build with zero warnings | `anchor build --ignore-keys` in `scripts/verify.sh` |
 | **188** Rust workspace tests pass | `cargo test --workspace` |
 | **17** confidential-balance verifier tests pass | out-of-workspace crate, own lockfile |
 | **72** frontend tests across **8** suites pass | `cd apps/web && npm run verify` |
@@ -661,7 +661,7 @@ export PATH="$HOME/.avm/bin:$HOME/.cargo/bin:$HOME/.local/share/solana/install/a
 ### 3. Build and test
 
 ```bash
-anchor build && cargo test --workspace
+anchor build --ignore-keys && cargo test --workspace
 ```
 
 Expected: two `.so` artifacts, two IDLs, **188 passing tests**.

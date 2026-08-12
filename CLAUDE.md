@@ -148,7 +148,7 @@ cd apps/web && npm run verify
 Individual pieces:
 
 ```bash
-anchor build                      # compile both programs + generate IDLs
+anchor build --ignore-keys        # compile both programs + generate IDLs in a clean clone
 ```
 
 ```bash

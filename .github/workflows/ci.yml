@@ -93,13 +93,15 @@ jobs:
       # Programs must build before the tests run: the LiteSVM suite loads the
       # real .so artifacts from target/deploy rather than mocking the programs.
       - name: Build programs
-        run: anchor build
+        # Program keypairs stay local and untracked. The canonical IDs are
+        # committed in declare_id!, so a clean runner must skip keypair matching.
+        run: anchor build --ignore-keys
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Test suite
-        run: cargo test --workspace
+        run: CARGO_INCREMENTAL=0 cargo test --workspace
 
       # Outside the workspace on its own lockfile: it must pin the dependency
       # family `spl-token-cli 5.6.1` uses in order to decrypt what that CLI
