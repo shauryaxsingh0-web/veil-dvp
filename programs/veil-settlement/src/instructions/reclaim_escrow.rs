@@ -70,6 +70,22 @@ pub fn handle_reclaim_escrow<'info>(ctx: Context<'info, ReclaimEscrow<'info>>) -
     let quote_key = quote.key();
     let amount = ctx.accounts.vault.amount;
 
+    // A vault that was prepared for confidential transfers holds its value in a
+    // ciphertext, not in `vault.amount`. Closing it here would either destroy
+    // that value or — because `closable()` compares against the *zeroed* byte
+    // pattern — fail with a Token-2022 error that says nothing about what to do.
+    //
+    // Refuse by name instead, and name the remedy: `withdraw_confidential_escrow`
+    // recovers the balance and leaves the vault genuinely closable, after which
+    // this instruction works unchanged. This is the route for an **expired**
+    // confidential quote as much as a settled one.
+    require!(
+        !crate::instructions::withdraw_confidential_escrow::holds_confidential_balance(
+            &ctx.accounts.vault.to_account_info()
+        )?,
+        VeilError::ConfidentialBalanceMustBeWithdrawnFirst
+    );
+
     let signer_seeds: &[&[&[u8]]] = &[&[QUOTE_SEED, seller.as_ref(), quote_id.as_ref(), &[bump]]];
 
     // Skip a zero-amount transfer. It would be a no-op that still invokes the

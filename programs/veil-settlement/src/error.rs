@@ -141,6 +141,8 @@ pub enum VeilError {
     ConfidentialPendingBalanceNotApplied,
     #[msg("Withdrawing the confidential cash residual was rejected by Token-2022")]
     ConfidentialWithdrawFailed,
+    #[msg("Vault still holds a confidential balance — call withdraw_confidential_escrow first")]
+    ConfidentialBalanceMustBeWithdrawnFirst,
 
     // -- INV-22: exact confidential payment binding ------------------------
     #[msg("A compressed curve point in the proof data is invalid")]

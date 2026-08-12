@@ -146,6 +146,34 @@ pub struct WithdrawConfidentialEscrow<'info> {
     pub token_program: Interface<'info, TokenInterface>,
 }
 
+/// Does this token account still hold value in confidential form?
+///
+/// `false` for a plain token account that was never configured, and for a
+/// configured one whose balances are all the **zeroed** byte pattern — which is
+/// the same test `ConfidentialTransferAccount::closable()` applies, and the only
+/// state in which Token-2022 will close the account.
+///
+/// Shared with `reclaim_escrow`, so that closing a vault and refusing to close a
+/// vault are decided by one piece of code rather than two that could drift.
+pub(crate) fn holds_confidential_balance(account: &AccountInfo) -> Result<bool> {
+    let data = account.try_borrow_data()?;
+    let Ok(state) = StateWithExtensions::<TokenAccountState>::unpack(&data) else {
+        // Not extended state at all: a base-sized account holds nothing
+        // confidentially, which is the ordinary public-quote case.
+        return Ok(false);
+    };
+    let Ok(ext) = state.get_extension::<ConfidentialTransferAccount>() else {
+        return Ok(false);
+    };
+    // `zeroed()` comes from `bytemuck::Zeroable`, and it is the all-zero byte
+    // pattern rather than an encryption of zero — which is the whole point.
+    let zeroed = <spl_token_2022_interface::extension::confidential_transfer::EncryptedBalance
+        as bytemuck::Zeroable>::zeroed();
+    Ok(ext.pending_balance_lo != zeroed
+        || ext.pending_balance_hi != zeroed
+        || ext.available_balance != zeroed)
+}
+
 /// The ElGamal key and pending-credit counter a confidential token account
 /// records.
 fn confidential_state(account: &AccountInfo) -> Result<([u8; 32], u64)> {

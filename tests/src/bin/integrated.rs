@@ -1279,6 +1279,39 @@ fn main() {
     // would be settleable but not terminable.
     println!("\n== 10. recover the residual and terminate the quote ==");
 
+    // NEGATIVE first: `reclaim_escrow` must refuse a vault whose value is in a
+    // ciphertext. Before this guard existed it failed with an opaque Token-2022
+    // error — `closable()` compares against the zeroed byte pattern — which told
+    // the caller nothing about the remedy. This is the same refusal an EXPIRED
+    // confidential quote gets, which is why it is worth proving here.
+    let premature = chain.send(
+        "NEGATIVE:reclaim_before_withdraw",
+        &[reclaim_escrow_ix(
+            &buyer.pubkey(),
+            &quote,
+            &cash_mint,
+            &buyer_cash,
+            Vec::new(),
+        )],
+        &[&buyer],
+    );
+    let premature_reclaim_rejected = !premature.ok()
+        && (premature
+            .logs
+            .iter()
+            .any(|l| l.contains("ConfidentialBalanceMustBeWithdrawnFirst"))
+            || premature
+                .error_summary()
+                .contains("ConfidentialBalanceMustBeWithdrawnFirst"));
+    println!(
+        "   reclaim before withdrawal: {}",
+        if premature_reclaim_rejected {
+            "REJECTED, correctly named"
+        } else {
+            "NOT correctly refused"
+        }
+    );
+
     let vault_before_withdraw = read_ct(&chain, &cash_vault).unwrap_or_else(|| fatal("vault"));
     let withdraw_proofs = withdraw_proof_data(
         &vault_before_withdraw.available,
@@ -1509,10 +1542,11 @@ fn main() {
         && vault_emptied
         && withdraw_replay_rejected
         && vaults_closed
-        && quote_closed;
+        && quote_closed
+        && premature_reclaim_rejected;
 
     println!("\n== verdict ==");
-    let claims: [(&str, bool); 19] = [
+    let claims: [(&str, bool); 20] = [
         ("off-chain commitment reveal verifies", reveal_verified),
         ("a wrong amount fails that reveal", wrong_amount_rejected),
         ("the bond is escrowed at quote time", bond_escrowed),
@@ -1559,6 +1593,10 @@ fn main() {
         (
             "a replay of the withdrawal is rejected",
             withdraw_replay_rejected,
+        ),
+        (
+            "reclaiming a confidential vault early is refused by name",
+            premature_reclaim_rejected,
         ),
         ("both escrow vaults are closed", vaults_closed),
         ("the quote account is closed", quote_closed),
@@ -1621,7 +1659,8 @@ fn main() {
          \"replay_rejected\":{replay_rejected},\
          \"residual_recovered\":{residual_recovered},\"vault_emptied\":{vault_emptied},\
          \"withdraw_replay_rejected\":{withdraw_replay_rejected},\
-         \"vaults_closed\":{vaults_closed},\"quote_closed\":{quote_closed}}},\
+         \"vaults_closed\":{vaults_closed},\"quote_closed\":{quote_closed},\
+         \"premature_reclaim_rejected\":{premature_reclaim_rejected}}},\
          \"measurements\":{{\"settle_serialized_bytes\":{settle_size},\
          \"packet_limit\":{PACKET_LIMIT},\"settle_compute_units\":{},\
          \"prepare_compute_units\":{},\"context_rent_recovered\":{rent_recovered},\
