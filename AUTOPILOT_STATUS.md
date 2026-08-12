@@ -219,7 +219,41 @@ expected marker.
 
 ## 7. Next action
 
-_Updated as each phase lands. See §6._
+**Release preparation is complete and awaiting approval to publish.**
+
+Done this pass, on top of `32ccbb2`:
+
+| Commit | What landed |
+|---|---|
+| `9e286d7` | Founder documentation — layman, walkthrough, live demo script |
+| `e97aa72` | Release audit; fixed a mobile navigation defect; counts reconciled |
+| `cf314b5` | `docs/RELEASE_CHECKLIST.md`; removed the placeholder repository URL |
+
+**The only thing left is publication, and it is blocked on four decisions
+that are the user's alone:** repository name, visibility, the exact commit,
+and whether to tag a release. See `docs/RELEASE_CHECKLIST.md` §6.
+
+Deliberately NOT done, because the release scope excludes them
+(`be1e280`): wallet connection and browser proof generation. Do not
+reintroduce either, and do not reintroduce marketplace discovery.
+
+### The one defect worth remembering from the audit
+
+The header overflowed 94px at 375px and pushed the Menu button off-screen,
+because `.topbar__create--desktop { display: none }` lost to a later
+`.btn { display: inline-flex }` — equal specificity, source order wins.
+The same trap had already been hit and fixed once for `.nav__toggle`.
+**jsdom does no layout, so no rendering test in this suite could ever have
+caught it**; `apps/web/test/responsive.test.ts` guards the stylesheet
+instead, and was verified by reintroducing the bug.
+
+### Environmental hazard on this machine
+
+The working folder is under `~/Desktop` and appears to be cloud-synced.
+The sync creates `" 2"` duplicate files inside `.next/` and `.localnet/`,
+and one of them broke `npm run verify` with a TypeScript conflict during
+this pass. No tracked file is affected. If a gate fails on a path
+containing `" 2"`, delete the build cache rather than debugging the code.
 
 ---
 
