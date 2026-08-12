@@ -136,26 +136,60 @@ None — tree is clean apart from untracked `apps/`.
 
 ## 9. Next implementation action
 
-**Phase 5 — the security regression suite.**
+**Phase 7 — rebuild `apps/web` to an exceptional standard.**
 
-The adversarial coverage is currently strong on the confidential binding
-(3 on-chain attacks) and on the escrow guards (11 LiteSVM tests), and thin
-elsewhere. Build a systematic negative suite. Every negative test must assert
-four things, not one: the named failure reason, no bond movement, no cash
-movement, and no unexpected status/account/rent change.
+This is the single largest remaining piece and the user weights it at ~30% of
+the final project. It has **not been started**: `apps/web` is an untracked
+Next.js 16.3 / React 19 scaffold with one 432-line `page.tsx`, a `lib/mock.ts`,
+and 242 lines of CSS. TypeScript strict is already on. It is deliberately still
+untracked — committing a half-built UI is worse than committing none.
 
-Highest value first, because they are reachable by an ordinary user:
+It was NOT started this session on purpose. The quality bar set is
+"credible beside Stripe, Linear, Fireblocks, Copper, Bloomberg, Clear Street",
+and starting it with a third of a context window would have produced exactly the
+template-looking result the brief forbids. It needs a full session.
 
-1. `reclaim_escrow` / `close_quote` on every confidential lifecycle state.
-2. Proof substitution across quotes, vaults, mints and parties (the on-chain
-   harness covers transfer/destination/commitment; the rest are untested).
-3. Wrong proof owner, wrong proof type, truncated context — partially covered by
-   `escrow_guards.rs`, not yet for `settle_confidential` or the withdrawal.
-4. Duplicate quote id, modified signed terms, wrong cluster domain, wrong
-   program id — `adversarial/rfq.rs` covers some; audit for gaps.
-5. Property tests for `compute_terms_hash`, `math.rs` and the state machine.
+### Build it in this order
 
-Then Phases 6 (reproducibility/CI), 7 (frontend), 8 (docs), 9 (release audit).
+1. **Design system first, screens second.** `app/globals.css` with real tokens:
+   colour, a typographic scale, spacing, radius, elevation, focus rings, motion
+   (and `prefers-reduced-motion`). Institutional and restrained — no gradients,
+   no glassmorphism, no neon. Decide the system before drawing a screen.
+2. **Typed domain + adapter boundary, before any UI calls anything.**
+   `lib/domain.ts` (Quote, Settlement, Participant, ProofContext — mirroring the
+   Rust types and the IDL) and `lib/adapter/{types,demo,localnet,index}.ts`
+   behind ONE interface. The demo adapter must be deterministic and every value
+   it returns must be visibly labelled demo data in the UI. **No fabricated
+   transaction signatures anywhere.** Delete `lib/mock.ts` — it predates this
+   boundary and must not leak into the real adapter.
+3. **Shell** — nav, network indicator (local/demo/devnet), wallet state, pause
+   status, responsive mobile nav.
+4. **Screens**, in value order: Dashboard → Settlement workspace (the timeline:
+   quote → accept → prepare → proofs → settle → withdraw → close, each step
+   marked off-chain/on-chain/public/confidential/awaiting-wallet) → Settlement
+   detail (real evidence: sizes, CU, proof-context status, rent) → Quote
+   creation → Compliance → Security centre → guided Demo mode.
+5. **Then** tests (unit + component + one critical-flow test), `next lint`,
+   `tsc --noEmit`, and a clean production `next build`.
+
+### Hard rules for that session
+
+- The confidential **price must never** appear in a public screen, URL, log,
+  telemetry event or persisted cache. Only in an explicit local private reveal.
+- Never claim "audited". Never claim production-ready.
+- Real protocol numbers come from `artifacts/m4-integrated-settlement.json`
+  (977 B, the CU ranges, rent figures) — the Security centre and Dashboard
+  should read that file rather than hardcode figures.
+- WCAG 2.1 AA where practical, keyboard navigation, no layout shift.
+- `apps/web/AGENTS.md` says this Next.js version has breaking changes and to
+  read `node_modules/next/dist/docs/` before writing code. Do that.
+
+### After Phase 7
+
+Phase 8 (founder documentation + Mermaid diagrams) and Phase 9 (release-candidate
+audit). `docs/TERMINAL_ROUTES.md` and `docs/REPRODUCIBILITY.md` already exist and
+are current; `README.md` has NOT been refreshed for M4 and still describes an
+earlier state.
 
 Three constraints that will otherwise cost a debugging cycle each:
 
@@ -172,10 +206,11 @@ Three constraints that will otherwise cost a debugging cycle each:
 ## 10. Next command to run
 
 ```bash
-bash scripts/run-m4-integrated-settlement.sh
+bash scripts/verify.sh --full
 ```
 
-20/20 claims. That is the regression every later phase must keep green.
+20 checks and 20/20 settlement claims. That is the regression every later phase
+must keep green. Without `--full` it is 17 checks and needs no validator.
 
 ## 11. Push and deployment status
 
