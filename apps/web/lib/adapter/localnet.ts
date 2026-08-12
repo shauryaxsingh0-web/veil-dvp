@@ -51,8 +51,10 @@ import type {
 } from "@/lib/domain";
 import type {
   AdapterError,
+  BuyRequestDraft,
   NetworkStatus,
   Result,
+  SellListingDraft,
   VeilAdapter,
 } from "@/lib/adapter/types";
 
@@ -141,33 +143,41 @@ export class LocalValidatorAdapter implements VeilAdapter {
     return [];
   }
 
-  async getSellListing(): Promise<SellListing | undefined> {
+  async getSellListing(_id: string): Promise<SellListing | undefined> {
     return undefined;
   }
 
-  async getBuyRequest(): Promise<BuyRequest | undefined> {
+  async getBuyRequest(_id: string): Promise<BuyRequest | undefined> {
     return undefined;
   }
 
-  async createSellListing(): Promise<Result<{ id: string }>> {
+  // The parameters are declared and unused on purpose: matching the interface
+  // exactly means a caller can swap adapters without changing a call site.
+  async createSellListing(_draft: SellListingDraft): Promise<Result<{ id: string }>> {
     return unavailable(NO_DISCOVERY);
   }
 
-  async createBuyRequest(): Promise<Result<{ id: string }>> {
+  async createBuyRequest(_draft: BuyRequestDraft): Promise<Result<{ id: string }>> {
     return unavailable(NO_DISCOVERY);
   }
 
-  async requestTerms(): Promise<Result<{ id: string }>> {
+  async requestTerms(
+    _listingId: string,
+    _quantity: string,
+  ): Promise<Result<{ id: string }>> {
     return unavailable(NO_DISCOVERY);
   }
 
-  async respondToRequest(): Promise<Result<{ id: string }>> {
+  async respondToRequest(
+    _requestId: string,
+    _quantity: string,
+  ): Promise<Result<{ id: string }>> {
     return unavailable(NO_DISCOVERY);
   }
 
   /* --------------------------------------------- dashboard and search -- */
 
-  async search(): Promise<readonly SearchResult[]> {
+  async search(_query: string): Promise<readonly SearchResult[]> {
     return [];
   }
 

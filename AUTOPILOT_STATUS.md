@@ -20,7 +20,7 @@ valid work; that work was kept, not discarded.
 
 ## 2. Current phase
 
-**Phases 2, 3, 4, 4B, 5 and 6 COMPLETE. Phase 7 (frontend) SUBSTANTIALLY COMPLETE.** Phase 2 was the real integrated confidential
+**Phases 2, 3, 4, 4B, 5, 6 and 7 COMPLETE.** Phase 2 was the real integrated confidential
 settlement; Phase 3 was proving INV-22 by attack. Both are done.
 
 A confidential delivery-versus-payment now executes end to end against the two
@@ -42,8 +42,9 @@ hold** on a real validator.
 
 ## 3. Current task
 
-**Phase 7 remainder, then Phases 8–9.** The frontend is built, tracked, tested
-and passing every gate. What is left is listed in §9.
+**Phase 8 (founder documentation) then Phase 9 (release-candidate audit).**
+The frontend is complete: 13 routes, discovery, search, settlements, holdings,
+68 tests, every gate green. What it does NOT do is listed in §9.
 
 ## 4. Completed checkpoint commits
 
@@ -74,6 +75,8 @@ and passing every gate. What is left is listed in §9.
 | `2380ced` | **Phase 7.1: design system, app shell, typed adapter boundary** |
 | `d203644` | **Phase 7.2: the five product routes, in plain language** |
 | `6ab4320` | **Phase 7.3: 36 frontend tests across 4 suites** |
+| `0e61361` | **Phase 7.4: accessibility and responsive polish** |
+| `6f60a0a` | **Phase 7.5: discovery, 5-destination nav, real dashboard** |
 
 ## 5. Tests currently passing
 
@@ -83,7 +86,7 @@ and passing every gate. What is left is listed in §9.
 - `anchor build`: 0 warnings, 0 errors
 - fmt + clippy (`-D warnings`) clean across workspace and all three tool crates
 
-**Frontend: 36 tests, 4 suites**, all passing:
+**Frontend: 68 tests, 7 suites**, all passing:
 
 ```bash
 cd apps/web && npm run verify   # format, lint, typecheck, test, build
@@ -143,41 +146,48 @@ None — tree is clean apart from untracked `apps/`.
 
 ## 9. Next implementation action
 
-**Phase 7 is substantially complete.** `apps/web` is tracked, builds clean, and
-passes prettier / eslint / tsc / 36 tests / `next build`.
+**Phase 7 is COMPLETE.** `apps/web` is 13 routes, tracked, and passes prettier /
+eslint / tsc / 68 tests / `next build`.
 
-### Routes implemented
+### Routes
 
-| Route | State |
+| Route | What it does |
 |---|---|
-| `/` | Home — headline, one primary action, three categories, recent list |
-| `/settlements/new` | Guided 4-step create flow with validation + eligibility |
-| `/settlements/[id]` | Details, timeline, collapsed Advanced details |
+| `/` | Dashboard: needs-attention, 4 tiles, market preview, activity |
+| `/market` | Two tabs, 9 filters, reset, tables + card fallback |
+| `/market/new` | List bonds for sale (discovery record, demo-labelled) |
+| `/market/request` | Post request to buy |
+| `/market/sell/[id]` | Listing detail + Request terms |
+| `/market/buy/[id]` | Request detail + Respond with an offer |
+| `/settlements` | 4 tabs, search, sort, privacy filter, full history |
+| `/settlements/new` | Guided 4-step create flow |
+| `/settlements/[id]` | Details, timeline, working primary action, Advanced |
 | `/settlements/[id]/receipt` | Receipt + sanitized evidence download |
-| `/security` | Six plain protections + real measured evidence |
-| `/demo` | Nine-step guided demo incl. the underpayment refusal |
-| `error` / `global-error` / `not-found` / `loading` | Route-level states |
+| `/assets` | Holdings: available / reserved / pending, protected cash |
+| `/how-it-works` | Six protections + real measured evidence |
+| `/demo` | Twelve-step guided demo incl. the underpayment refusal |
 
-### What remains on the frontend
+### What the frontend does NOT do
 
-1. **Wallet integration.** No wallet adapter is wired. The "sign and settle"
-   step is presentational; wallet-rejection and network-mismatch states are
-   modelled in `AdapterError` but have no real producer yet.
-2. **The localnet adapter is deliberately inert.** It reports `unavailable`
-   with the reason rather than returning fixtures. Making it live needs
-   browser proof generation — `solana-zk-sdk 7.0.1` compiled to WebAssembly —
-   because the 4.0.0 family the programs pin cannot produce proofs the ZK
-   program accepts. This is the single largest remaining piece of the product.
-3. **Compliance screen not built.** Participant approval/expiry/revocation is
-   surfaced inside the create flow and the details page, but there is no
-   dedicated administration view.
-4. **No dark theme.** The design system is single-theme by choice.
+1. **No wallet integration.** Signing is presentational; wallet-rejection and
+   network-mismatch states are modelled in `AdapterError` but have no producer.
+2. **The local-validator adapter is deliberately inert.** It returns
+   `unavailable` with the reason. Making it live needs browser proof generation
+   — `solana-zk-sdk 7.0.1` compiled to WebAssembly — because the 4.0.0 family
+   the programs pin cannot produce proofs the ZK program accepts. **This is the
+   single largest remaining piece of the product.**
+3. **Discovery is demo-only by design.** The settlement programs have no
+   listing model, so a real adapter would need a separate off-chain service.
+   Every listing is labelled `Demo` and the market says so in prose.
+4. **No dedicated compliance administration screen.** Eligibility is surfaced
+   contextually, which is where it is needed.
+5. **No dark theme.** Single-theme by choice.
 
 ### Then Phases 8 and 9
 
-Phase 8 (founder documentation, README refresh for M4, Mermaid diagrams) and
-Phase 9 (release-candidate audit). `README.md` has NOT been refreshed and still
-describes an earlier state — that is the first thing Phase 8 should fix.
+Phase 8: founder documentation and Mermaid diagrams. **`README.md` has NOT been
+refreshed and still describes a pre-M4 state — fix that first.** Phase 9:
+release-candidate audit.
 
 Three constraints that will otherwise cost a debugging cycle each:
 
