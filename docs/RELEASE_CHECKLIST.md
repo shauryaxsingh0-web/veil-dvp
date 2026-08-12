@@ -4,7 +4,7 @@
 remote is configured, and nothing has been pushed. Every step below needs
 Shaurya's explicit approval before it is run.
 
-Last audited: 2026-08-12, at commit `6fd622a`.
+Last audited: 2026-08-12. Counts and sizes measured at commit `f49243c`.
 
 ---
 
@@ -31,12 +31,19 @@ its method is how the earlier "3.6 MB" and "3.07 MiB" in this repository came
 to disagree with each other — the first was `du`, which rounds every file up to
 a disk block and inflated the total by roughly 10%.
 
-**Tracked payload — 3,279,196 bytes (3.13 MiB).** The exact byte sum of every
-tracked file's content, with no block rounding:
+**Tracked payload — 3.13 MiB across 219 files**, exactly 3,280,880 bytes as
+measured at commit `f49243c`. The byte sum of every tracked file's content, with
+no block rounding:
 
 ```bash
 git ls-files -z | xargs -0 cat | wc -c
 ```
+
+The exact byte count is pinned to a commit on purpose. **A document that states
+its own repository's size makes that number stale the moment it is committed** —
+editing this paragraph changes the total by a few hundred bytes. So the command
+is the authority, the MiB figure is stable against small edits, and the exact
+byte count is a claim about one named commit rather than about "now".
 
 **Repository object store — 2.19 MiB packed, plus 1.76 MiB still loose:**
 
@@ -117,7 +124,7 @@ support.
    does not exist was removed, because it looks real in a manifest a reader
    trusts. §8 sets it once the name is decided.
 2. **Visibility.** Public or private.
-3. **The exact commit to publish.** `main` is at `6fd622a` as audited here.
+3. **The exact commit to publish.** `main` is at `f49243c` as audited here.
 4. Whether to publish a tagged release, or just the branch.
 
 ## 7. The order to do it in

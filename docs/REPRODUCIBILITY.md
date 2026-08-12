@@ -109,8 +109,10 @@ not replace one.**
 The gap between those two numbers is the entire point of this section, so both
 are stated with the command that produced them.
 
-**What would actually be published — 3,279,196 bytes (3.13 MiB) across 219
-tracked files.** The exact byte sum of tracked content, with no block rounding:
+**What would actually be published — 3.13 MiB across 219 tracked files**, or
+3,280,880 bytes exactly as measured at commit `f49243c`. That exact total moves
+by a few hundred bytes whenever a document like this one is edited, so the
+command is the authority and the number is a claim about one named commit:
 
 ```bash
 git ls-files -z | xargs -0 cat | wc -c && git ls-files | wc -l
