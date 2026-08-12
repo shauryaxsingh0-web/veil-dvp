@@ -26,7 +26,11 @@ edition = "2021"
 rust-version = "1.89.0"
 version = "0.1.0"
 license = "MIT"
-repository = "https://github.com/REPLACE_ME/veil-dvp"
+# `repository` is deliberately absent until the repository actually exists.
+# No crate here is published to crates.io and nothing reads this field, so a
+# placeholder URL pointing at a repository that does not exist would be worse
+# than nothing — it looks real in a manifest a reader is inclined to trust.
+# docs/RELEASE_CHECKLIST.md §8 sets it once the name is decided.
 
 # ---------------------------------------------------------------------------
 # Pinned dependency versions. See docs/MASTER_SPEC.md §10 for the reasoning.
