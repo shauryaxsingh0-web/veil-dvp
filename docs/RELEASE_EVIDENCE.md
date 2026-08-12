@@ -1,0 +1,45 @@
+# Hacker House release evidence
+
+This file records the exact gates run for the public Hacker House release. It is
+completed from fresh command output immediately before publication.
+
+## Product walkthrough
+
+The web application is simulated. It connects no wallet, sends no Solana
+transaction and proves only that the settlement journey renders and can be
+understood.
+
+| Gate | Result |
+|---|---|
+| Node version | `v26.4.0` locally; CI pins Node 22 |
+| `npm ci` | Pass — 458 packages installed from the lockfile |
+| `npm run verify` | Pass — format, lint, types, tests and build |
+| Frontend tests | 72 passing across 8 suites |
+| Production build | Pass — Next.js 16.3.0 optimized build |
+
+## Protocol proof
+
+The protocol proof uses real Veil programs on an isolated Solana validator. The
+full run may read the Token-2022 program from devnet at validator genesis, but it
+sends no public-cluster transaction.
+
+| Gate | Result |
+|---|---|
+| `bash scripts/verify.sh` | Pass — 17 checks |
+| `bash scripts/verify.sh --full` | Pass — 21 checks |
+| Integrated settlement claims | 20 of 20 hold in the fresh artifact |
+| INV-22 attacks rejected | All three named attacks rejected without moving assets |
+| Correct exchange, residual return and closure | Pass — exact private payment, residual recovered, vaults and quote closed |
+
+## Publication safety
+
+| Gate | Result |
+|---|---|
+| Secret scan | Pass — no secret-shaped tracked file or content found |
+| Tracked-file audit | Pass — no keys, ledgers, dependencies or generated binaries tracked |
+| Git payload size | 3.07 MiB across tracked files, not the local 11 GB workspace |
+| Remote | Not created; requires Shaurya's confirmation of the final commit |
+
+Only Git-tracked source and evidence may be published. Local validator ledgers,
+build output, dependency folders, keys and the local working folder are not part
+of the repository payload.

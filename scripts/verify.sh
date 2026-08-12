@@ -11,8 +11,9 @@
 # the only way to exercise anything involving a zero-knowledge proof, because
 # LiteSVM has no ZK ElGamal Proof program.
 #
-# Nothing here touches a public cluster, spends real funds, or reads a wallet
-# outside this repository.
+# No transaction is sent to a public cluster, no real funds are spent and no
+# wallet outside this repository is read. The full gate reads Token-2022 from
+# devnet at local-validator genesis.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -150,7 +151,7 @@ done
 if [ "$FULL" = "1" ]; then
   echo
   bold "Integrated settlement on an isolated local validator"
-  echo "  (starts and stops its own validator; no public cluster is contacted)"
+  echo "  (isolated validator; reads Token-2022 from devnet, sends no public transaction)"
   # A marker taken BEFORE the run. The claim check below compares the artifact
   # against it, so a *stale committed* artifact can never make this gate look
   # greener than the run that just happened. This mattered: an earlier revision

@@ -6,8 +6,8 @@ plainly rather than implied by omission.
 **Status as of 2026-08-12.** M0–M4 complete. A real confidential settlement
 executes end to end against an isolated local validator, INV-22 is enforced by
 executed attack, and the confidential lifecycle terminates. **188** workspace
-tests, **17** in the isolated confidential-balance verifier, **68** frontend
-tests across 7 suites, and **20/20** settlement claims.
+tests, **17** in the isolated confidential-balance verifier, **72** frontend
+tests across 8 suites, and **20/20** settlement claims.
 
 **Nothing has ever been deployed to a public cluster.** That is the single
 largest limitation on this page and the reason the project describes itself as a
@@ -164,7 +164,7 @@ so the history is not lost:
   path would recreate exactly the custody the protocol exists to remove.
   `docs/PRIVACY_MODEL.md` §4.
 - **The compute margin is thin, and it is a range.** `settle_confidential`
-  measured **116,741 CU** and **197,741 CU** across runs of *identical* code —
+  measured **115,243–197,741 CU** across runs of *identical* code —
   the same `find_program_address` bump-miss spread that gives `settle_public` its
   86,413–176,382 range. Worst observed leaves **2,259 CU** against the 200,000
   default, so an explicit `SetComputeUnitLimit` is **mandatory, not advisory**,
@@ -189,16 +189,15 @@ makes the confidentiality **weak in practice however strong the cryptography is*
 
 ---
 
-## The frontend is not connected to any chain
+## The product walkthrough is simulated
 
-`apps/web` is complete as a product — 13 routes, 68 tests, every gate green — but
-what it talks to is a **deterministic in-memory demo adapter**. Stated precisely:
+`apps/web` is a **deterministic in-memory walkthrough**, not a connected Solana
+client. It exposes the settlement journey only and labels every screen
+`Simulated UI`. Stated precisely:
 
-- **Discovery is demo-only by design.** The settlement programs have no listing
-  or request model at all. A real adapter would need a separate off-chain
-  service, so the market's records are labelled `Demo` in the UI and the page
-  says so in prose. Inventing an on-chain marketplace to make the frontend look
-  real would be the single most misleading thing this product could do.
+- **Discovery is not shipped.** Dormant implementation files remain temporarily
+  to avoid a risky deletion before the event, but every `/market/**` URL redirects
+  to Create settlement and no visible route, action or search result exposes it.
 - **The demo adapter never fabricates a transaction signature.** Where a real
   adapter would return one it returns nothing, and the screen says the step was
   simulated. There is not one fake signature in the codebase.

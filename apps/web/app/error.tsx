@@ -46,7 +46,7 @@ export default function RouteError({
               Try again
             </Button>
             <Link className="btn btn--secondary" href="/">
-              Back to home
+              Back to overview
             </Link>
           </div>
         </div>

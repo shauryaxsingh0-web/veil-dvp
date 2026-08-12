@@ -23,9 +23,9 @@ export default async function DemoPage() {
       </div>
 
       <Note tone="caution">
-        Everything in this walkthrough is demonstration data. No blockchain is contacted
-        and no transaction signatures exist. The figures mirror a real settlement that was
-        executed and measured against a local validator.
+        This is a simulated product walkthrough. It does not contact Solana or request a
+        signature. The protocol evidence shown under How it works comes separately from a
+        real settlement executed on an isolated local validator.
       </Note>
 
       {target ? (

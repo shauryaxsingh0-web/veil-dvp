@@ -32,8 +32,8 @@ because it was needed: an earlier revision printed "all 20 claims hold" from the
 precisely the kind of false green this gate is supposed to make impossible. If
 the run does not complete, the committed artifact is now not consulted at all.
 
-The frontend has its own single gate — prettier, eslint, `tsc --noEmit`, **68
-tests across 7 suites**, and a production `next build`:
+The frontend has its own single gate — prettier, eslint, `tsc --noEmit`, **72
+tests across 8 suites**, and a production `next build`:
 
 ```bash
 cd apps/web && npm run verify

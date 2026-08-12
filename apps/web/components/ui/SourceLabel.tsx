@@ -1,7 +1,7 @@
 import type { DataSource } from "@/lib/domain";
 
 const LABEL: Record<DataSource, string> = {
-  demo: "Demo data",
+  demo: "Simulated data",
   "local-validator": "Local validator",
   "public-cluster": "Public network",
 };

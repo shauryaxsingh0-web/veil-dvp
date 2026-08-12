@@ -1,6 +1,6 @@
 # Veil DvP — Architecture
 
-> Educational devnet prototype. Unaudited. All assets are mocks on a test cluster.
+> Experimental isolated-local-validator prototype. Unaudited. All assets are mocks.
 
 ---
 
@@ -37,7 +37,7 @@ discards every account write it made. Put both transfers in one transaction and
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │  apps/web  ·  Next.js 16 + React 19                                  │
-│  home │ market │ settlements │ assets │ how-it-works │ demo           │
+│  overview │ settlements │ create │ how-it-works │ guided demo        │
 └───────────────┬──────────────────────────────────────────────────────┘
                 │  the typed VeilAdapter boundary (lib/adapter/)
                 │  demo · deterministic   |   local-validator · NOT WIRED
@@ -48,7 +48,7 @@ discards every account write it made. Put both transfers in one transaction and
                 │  the programs pin cannot produce accepted proofs.
                 ▼
 ╔══════════════════════════════════════════════════════════════════════╗
-║  SOLANA (localnet / devnet)                                          ║
+║  SOLANA (isolated local validator; no public deployment)             ║
 ║                                                                      ║
 ║  ┌────────────────────────┐         ┌──────────────────────────────┐ ║
 ║  │  veil-settlement       │         │  eligibility-hook            │ ║
@@ -309,14 +309,16 @@ A confidential transfer replaces "the amount is a number in the account" with
 "the amount is an ElGamal ciphertext, and here are zero-knowledge proofs that
 the arithmetic was done honestly".
 
-Three proofs are required, each verified by the ZK ElGamal Proof program into a
-temporary **proof-context account**:
+The standard confidential transfer uses three proof contexts. Veil settlement
+adds a fourth exact-payment binding context, and all four are verified by the ZK
+ElGamal Proof program before the single settlement instruction consumes them:
 
 | Proof | What it demonstrates |
 |---|---|
 | Ciphertext equality | The sender's new balance ciphertext is consistent with the old one minus the transferred amount. |
 | Grouped ciphertext validity | The amount was encrypted correctly under the sender's, receiver's *and* auditor's keys — so the auditor can decrypt too. |
 | Batched range | Every hidden value is within `[0, 2^64)`. This is what stops a "transfer of negative money" that would mint tokens out of thin air. |
+| Ciphertext-ciphertext equality | The transfer's destination ciphertext represents exactly the amount committed inside the immutable signed quote. This is INV-22. |
 
 Balances are split into **pending** and **available**. An incoming transfer
 lands in pending; the owner calls `apply_pending_balance` to move it to
@@ -324,17 +326,12 @@ available. This exists so an attacker cannot grief you by flooding your account
 with tiny transfers that invalidate the balance ciphertext you are mid-proof
 about.
 
-**Known open questions**, to be resolved by measurement in Milestone 4 and
-recorded in `docs/LIMITATIONS.md`:
-
-- Do three proof-context accounts plus a transfer-hook CPI fit in one 1232-byte
-  transaction? Probably not without address lookup tables.
-- Compute budget for verification plus the hook.
-- Whether a stock `solana-test-validator` enables the ZK ElGamal program, or
-  whether devnet / a forking validator is required.
-
-If two confidential legs cannot be made atomic, we ship public bond + confidential
-cash and **document the measured constraint** rather than faking it.
+The resulting `settle_confidential` transaction has been measured by execution:
+977 bytes, 21 accounts, seven writable accounts and 115,243–197,741 compute
+units across compatible runs. Three valid-looking underpayment attacks are
+rejected by name against the same quote that then settles correctly. The public
+bond plus confidential cash split is the implemented design; dual-leg
+confidentiality remains out of scope.
 
 ---
 
@@ -342,7 +339,7 @@ cash and **document the measured constraint** rather than faking it.
 
 ```
 veil-dvp/
-├── apps/web/              Next.js frontend — 13 routes, 68 tests
+├── apps/web/              Next.js simulated settlement walkthrough
 ├── programs/
 │   ├── veil-settlement/   quote lifecycle + atomic DvP + INV-22 binding
 │   └── eligibility-hook/  Token-2022 transfer hook

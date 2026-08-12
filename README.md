@@ -1,8 +1,9 @@
 # Veil DvP
 
-**An experimental Solana settlement protocol that binds a seller-signed private
-price to an exact Token-2022 confidential payment, while enforcing participant
-eligibility and atomic asset delivery.**
+**Veil is an experimental Solana DvP protocol for tokenised assets. It
+atomically delivers an eligibility-controlled asset against an exact
+confidential Token-2022 payment, rejecting valid-looking underpayments without
+revealing the negotiated price publicly.**
 
 > A buyer receives a tokenized bond **if and only if** the seller receives
 > payment — and the price nobody else gets to see is still, provably, the price
@@ -260,7 +261,7 @@ observed during the release run.
 | Both programs build with zero warnings | `anchor build` in `scripts/verify.sh` |
 | **188** Rust workspace tests pass | `cargo test --workspace` |
 | **17** confidential-balance verifier tests pass | out-of-workspace crate, own lockfile |
-| **68** frontend tests across **7** suites pass | `cd apps/web && npm run verify` |
+| **72** frontend tests across **8** suites pass | `cd apps/web && npm run verify` |
 | Format, lint (`-D warnings`), typecheck, production build all clean | both gates |
 | A complete confidential DvP executes end to end on a real validator | `scripts/verify.sh --full` |
 | **20/20** settlement claims hold | `artifacts/m4-integrated-settlement.json` |
@@ -276,14 +277,16 @@ observed during the release run.
 | Proof contexts survive between preparation and settlement; replay rejected | `artifacts/m4-context-replay.json` |
 | Confidential transfer by CPI under a PDA authority | `artifacts/m4-cpi-spike.json` |
 
-### 🟡 Demo-only, and labelled as such in the product
+### 🟡 Simulated product walkthrough
 
-- **Discovery** — listings and buy requests. The settlement programs have **no
-  discovery model at all**; a real one needs a separate off-chain service. Every
-  record is labelled `Demo` in the UI and the market page says so in prose.
-- **The demo adapter's settlement journeys.** Deterministic, in-memory, and it
-  **never invents a transaction signature** — where a real adapter would return
-  one, it returns nothing and the UI says the step was simulated.
+`apps/web` is deterministic and in-memory. It exposes only the settlement
+journey, labels every screen as simulated, never contacts Solana, never requests
+a wallet signature and never invents a transaction signature. Its purpose is to
+make the protocol understandable; it is not the protocol proof.
+
+The protocol proof is separate: real Veil programs, real Token-2022 confidential
+transfers and the full lifecycle executed on an isolated local validator. Those
+measurements live in `artifacts/` and are surfaced under **How it works**.
 
 ### ⬜ Not implemented
 
@@ -327,7 +330,7 @@ a veto — nothing else.
 ```mermaid
 flowchart TB
     subgraph browser["apps/web · Next.js 16 + React 19"]
-        UI["13 routes<br/>dashboard · market · settlements · assets"]
+        UI["5 public destinations<br/>overview · settlements · create · demo · proof"]
         ADP{{"VeilAdapter<br/>typed boundary"}}
         DEMO["demo adapter<br/>deterministic, labelled"]
         LOCAL["local-validator adapter<br/>reports unavailable"]
@@ -503,7 +506,7 @@ Design derivation, read from pinned crate source:
 |---|---|---|
 | Rust workspace (unit · integration · adversarial · confidential) | **188** | `cargo test --workspace` |
 | Confidential-balance verifier (out of workspace, own lockfile) | **17** | `cargo test --locked --manifest-path tools/m4-balance-verifier/Cargo.toml` |
-| Frontend (7 suites) | **68** | `cd apps/web && npm run test` |
+| Frontend (8 suites) | **72** | `cd apps/web && npm run test` |
 | Integrated settlement claims, on a real validator | **20/20** | `bash scripts/verify.sh --full` |
 
 ### Measurements
@@ -513,8 +516,8 @@ Recorded in `artifacts/m4-integrated-settlement.json`.
 
 | Transaction | Size | Accounts | Compute |
 |---|---|---|---|
-| `settle_confidential` | **977 B** (limit 1,232) | 21, 7 writable | **116,741 – 197,741 CU** |
-| `create_quote_confidential` (hook fires) | 752 B | 15 | 99,959 – 132,959 CU |
+| `settle_confidential` | **977 B** (limit 1,232) | 21, 7 writable | **115,243 – 197,741 CU** |
+| `create_quote_confidential` (hook fires) | 752 B | 15 | 83,459 – 140,459 CU |
 | `prepare_confidential_escrow` | 570 B | 11 | 48,177 – 52,677 CU |
 | `withdraw_confidential_escrow` | 526 B | 11 | 26,384 – 30,884 CU |
 | Range-proof context verification | **1,205 B** | 3 | 200,000 CU |
@@ -526,8 +529,8 @@ Recorded in `artifacts/m4-integrated-settlement.json`.
 
 **Two things about these numbers that matter more than the numbers.**
 
-**Compute is a range, not a point.** Two runs of byte-identical code measured
-`settle_confidential` at 116,741 and 197,741 CU. The spread is the
+**Compute is a range, not a point.** Repeated runs of byte-identical code measured
+`settle_confidential` between 115,243 and 197,741 CU. The spread is the
 `find_program_address` bump-miss effect — six PDAs are searched during a hooked
 settlement, each miss costs roughly 1,500 CU, and the canonical bump depends on
 addresses that are effectively random. **Never quote the low end.** The worst
@@ -547,25 +550,25 @@ reality.
 
 ## The web application
 
-`apps/web` is a Next.js 16 / React 19 application, 13 routes, written in the
-user's vocabulary rather than the protocol's — a person does not have "a quote
-with a confidential cash leg", they have "a settlement whose payment amount is
-protected". The mapping between the two vocabularies is documented on every type
-in `lib/domain.ts` so the two can be checked against each other.
+`apps/web` is a Next.js 16 / React 19 **simulated product walkthrough**, written
+in the user's vocabulary rather than the protocol's. A person does not have "a
+quote with a confidential cash leg"; they have "a settlement whose private
+agreed payment is protected". The mapping between those vocabularies is
+documented on every type in `lib/domain.ts` so the two can be checked against
+each other.
+
+The public release deliberately has five destinations and one story. It does
+not connect a wallet and it sends no Solana transaction.
 
 | Route | What it does |
 |---|---|
-| `/` | Dashboard: what needs you, four tiles, market preview, activity |
-| `/market` | Two tabs, nine filters, tables with a card fallback |
-| `/market/new` · `/market/request` | List bonds for sale · post a request to buy |
-| `/market/sell/[id]` · `/market/buy/[id]` | Listing and request detail, with a response form |
+| `/` | Explicitly labelled Demo workspace and settlement activity |
 | `/settlements` | Four tabs, search, sort, privacy filter, full history |
 | `/settlements/new` | Guided four-step create flow |
 | `/settlements/[id]` | Detail, timeline, primary action, Advanced details |
 | `/settlements/[id]/receipt` | Receipt plus a sanitized evidence download |
-| `/assets` | Holdings: available / reserved / pending, and protected cash |
-| `/how-it-works` | Six protections, with the real measured evidence |
-| `/demo` | A twelve-step guided demo including the underpayment refusal |
+| `/how-it-works` | Six protections plus separate real validator evidence |
+| `/demo` | Exactly nine simulated settlement steps, including underpayment refusal |
 
 ### The rules the adapter boundary enforces
 
@@ -573,7 +576,7 @@ There is exactly one interface, `VeilAdapter`, with two implementations. The
 rules are not stylistic:
 
 1. **Every value that reaches the UI carries a `source`, and the UI shows it.**
-   There is no unlabelled state.
+   The application header says `Simulated UI` on every screen.
 2. **The demo adapter never invents a transaction signature.** Where a real
    adapter would return one it returns `undefined`, and the UI says the step was
    simulated rather than showing a plausible-looking lie. There is not one fake
@@ -592,25 +595,22 @@ clean clone with `bash scripts/capture-screenshots.sh` while the dev server is
 up. Provenance and what each one is evidence of:
 [`docs/screenshots/README.md`](docs/screenshots/README.md).
 
-**The settlement detail screen** — protected payment behind an explicit
-**Reveal privately** action, the public reservation shown separately, the
+**The settlement detail screen** — private agreed payment behind an explicit
+**Reveal privately** action, the public cash reserve shown separately, the
 seven-stage timeline tagged on-chain / visible / protected, and the banner
 stating plainly that no transaction signatures exist for demo data:
 
-![Settlement detail](docs/screenshots/04-settlement-detail.png)
+![Settlement detail](docs/screenshots/03-settlement-detail.png)
 
 | | |
 |---|---|
-| ![Dashboard](docs/screenshots/01-dashboard.png) | ![Market](docs/screenshots/02-market.png) |
-| **`/`** — what needs you, first | **`/market`** — a noticeboard, not an order book |
-| ![Settlements](docs/screenshots/03-settlements.png) | ![How it works](docs/screenshots/05-how-it-works.png) |
-| **`/settlements`** — full history | **`/how-it-works`** — six protections, with measured evidence |
-| ![Guided demo](docs/screenshots/06-demo.png) | ![My assets](docs/screenshots/08-assets.png) |
-| **`/demo`** — twelve steps, including the refusal | **`/assets`** — available, reserved, and protected cash |
+| ![Overview](docs/screenshots/01-overview.png) | ![Settlements](docs/screenshots/02-settlements.png) |
+| **`/`** — explicit Demo workspace | **`/settlements`** — full settlement history |
+| ![Protocol proof](docs/screenshots/04-protocol-proof.png) | ![Guided demo](docs/screenshots/05-guided-demo.png) |
+| **`/how-it-works`** — separate real evidence | **`/demo`** — nine steps, including refusal |
 
-Also captured: [`/settlements/new`](docs/screenshots/07-create-flow.png),
-[the receipt](docs/screenshots/09-receipt.png), and
-[a listing detail](docs/screenshots/10-market-listing.png).
+Also captured: [`/settlements/new`](docs/screenshots/06-create-flow.png) and
+[the receipt](docs/screenshots/07-receipt.png).
 
 **No wallet is connected in any of these**, no real settlement is shown, and no
 confidential amount was revealed before capturing — so no plaintext price is
@@ -620,12 +620,13 @@ committed to this repository.
 
 ## Quick start
 
-**Requirements:** macOS or Linux, ~10 GB free disk, Node ≥ 20.9.
+**Requirements:** macOS or Linux, ~10 GB free disk for the full Solana toolchain,
+Node 22.
 
 ### 1. The frontend alone — no Solana toolchain needed
 
 ```bash
-cd apps/web && npm install && npm run dev
+cd apps/web && npm ci && npm run dev
 ```
 
 Then open <http://localhost:3000>. This runs the demo adapter, which is
@@ -685,7 +686,7 @@ Everything above **plus a real confidential settlement**:
 bash scripts/verify.sh --full
 ```
 
-**20 checks.** Starts an isolated local validator on its own ports and ledger,
+**21 checks.** Starts an isolated local validator on its own ports and ledger,
 deploys both programs, drives a complete confidential DvP through them, executes
 the three INV-22 attacks, terminates the lifecycle, and asserts all 20 claims —
 then asserts the artifact was written by *that* run, so a stale committed file
@@ -697,7 +698,8 @@ The frontend has its own single gate:
 cd apps/web && npm run verify
 ```
 
-Prettier, ESLint, `tsc --noEmit`, 68 tests, and a production `next build`.
+Prettier, ESLint, `tsc --noEmit`, 72 tests, and a production `next build`. The
+same command runs in CI on Node 22.
 
 > **The one thing that needs the network.** `--full` clones the real Token-2022
 > program from devnet at genesis. That is a **read** of a public cluster and the
@@ -747,7 +749,7 @@ veil-dvp/
 │   ├── m4-balance-verifier/    confidential decryption (own lockfile)
 │   ├── m4-context-probe/       proof-context inspection
 │   └── m4-cpi-spike/           throwaway CPI feasibility program
-├── apps/web/               Next.js 16 frontend, 13 routes, 68 tests
+├── apps/web/               Next.js 16 simulated walkthrough, 72 tests
 │   ├── app/                routes
 │   ├── components/         shell and UI primitives
 │   └── lib/adapter/        the typed VeilAdapter boundary

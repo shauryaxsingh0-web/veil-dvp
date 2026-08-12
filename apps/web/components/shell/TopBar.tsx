@@ -3,23 +3,21 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { GlobalSearch } from "@/components/shell/GlobalSearch";
 import type { NetworkStatus } from "@/lib/adapter/types";
 
 const LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/market", label: "Market" },
+  { href: "/", label: "Overview" },
   { href: "/settlements", label: "Settlements" },
-  { href: "/assets", label: "My assets" },
   { href: "/how-it-works", label: "How it works" },
+  { href: "/demo", label: "Run guided demo" },
 ] as const;
 
 /**
  * The application shell.
  *
- * Five destinations and a search field. Compliance and the technical evidence
- * are deliberately NOT here — they are reached from the settlement they belong
- * to, which is where someone actually wants them.
+ * One narrow settlement journey. Discovery, portfolio management and a
+ * connect-only wallet would make this prototype look more complete than it is,
+ * so none of them appears in the release navigation.
  */
 export function TopBar({ network }: { readonly network: NetworkStatus }) {
   const pathname = usePathname();
@@ -51,9 +49,13 @@ export function TopBar({ network }: { readonly network: NetworkStatus }) {
           ))}
         </nav>
 
-        <GlobalSearch variant="desktop" />
-
         <div className="topbar__end">
+          <Link
+            href="/settlements/new"
+            className="btn btn--primary topbar__create topbar__create--desktop"
+          >
+            Create settlement
+          </Link>
           <NetworkIndicator network={network} />
           <button
             type="button"
@@ -66,10 +68,6 @@ export function TopBar({ network }: { readonly network: NetworkStatus }) {
           </button>
         </div>
       </div>
-
-      {/* On a phone the search field sits under the header rather than inside
-          it, where it would be too narrow to type into. */}
-      <GlobalSearch variant="mobile" />
 
       <nav id="mobile-nav" className="nav nav--mobile" data-open={open} aria-label="Main">
         {LINKS.map((link) => (
@@ -85,6 +83,13 @@ export function TopBar({ network }: { readonly network: NetworkStatus }) {
             {link.label}
           </Link>
         ))}
+        <Link
+          href="/settlements/new"
+          className="btn btn--primary topbar__create"
+          onClick={() => setOpen(false)}
+        >
+          Create settlement
+        </Link>
       </nav>
     </header>
   );

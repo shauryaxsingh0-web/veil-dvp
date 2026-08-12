@@ -92,7 +92,7 @@ export function CreateSettlementFlow({ assets }: { readonly assets: readonly Ass
 
     if (price.ok && reserved.ok && reserved.base < price.base) {
       next.amountReserved =
-        "Reserve at least the payment amount, otherwise the exchange cannot complete.";
+        "The public cash reserve must be at least the private agreed payment.";
     }
 
     const hours = Number(draft.expiryHours);
@@ -312,16 +312,18 @@ function DetailsStep({
         </Field>
 
         <Note tone="info">
-          <strong>The payment amount is protected.</strong> The program verifies that the
-          correct amount was paid without publishing it.
+          <strong>These are not two prices.</strong> The private agreed payment is what
+          the seller receives. The public cash reserve is the visible cash envelope locked
+          for the trade. Anything above the payment returns to the buyer. Keeping the
+          reserve above the payment helps avoid revealing the private price.
         </Note>
 
         <div className="form-grid">
           <Field
             id={ids.price}
-            label="Payment amount"
+            label="Private agreed payment"
             error={errors.paymentAmount}
-            hint="Only the two parties can see this."
+            hint="What the seller receives. Only the two parties can see it."
           >
             <div className="field__suffix">
               <input
@@ -342,9 +344,9 @@ function DetailsStep({
 
           <Field
             id={ids.reserved}
-            label="Amount reserved"
+            label="Public cash reserve"
             error={errors.amountReserved}
-            hint="Set above the payment. Unused funds return."
+            hint="The visible cash envelope. Anything unused returns to the buyer."
           >
             <div className="field__suffix">
               <input
@@ -558,7 +560,7 @@ function ReviewStep({
           <Row label="Other party">
             <span className="address">{draft.otherParty}</span>
           </Row>
-          <Row label="Payment amount">
+          <Row label="Private agreed payment">
             <span className="protected">
               {showAmount ? (
                 <span className="protected__value numeric">
@@ -574,7 +576,7 @@ function ReviewStep({
               </Button>
             </span>
           </Row>
-          <Row label="Amount reserved">
+          <Row label="Public cash reserve">
             <span className="numeric">
               {draft.amountReserved} {payAsset?.symbol}
             </span>
@@ -623,10 +625,10 @@ function DoneStep({ id }: { readonly id: string }) {
     <Card variant="accent">
       <div className="stack-5">
         <div className="stack">
-          <h2 className="heading">Settlement created</h2>
+          <h2 className="heading">Demo settlement created</h2>
           <p>
-            The asset is reserved and the other party has been asked to confirm. Nothing
-            has been paid yet.
+            The simulated asset is reserved and the other party is ready to confirm. No
+            wallet was connected and no Solana transaction was sent.
           </p>
         </div>
         <div className="form-actions">
@@ -634,7 +636,7 @@ function DoneStep({ id }: { readonly id: string }) {
             View settlement
           </Link>
           <Link href="/" className="btn btn--secondary">
-            Back to home
+            Back to overview
           </Link>
         </div>
       </div>

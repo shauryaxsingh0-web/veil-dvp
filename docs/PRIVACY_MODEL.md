@@ -168,8 +168,10 @@ any observer, permanently:
    second.
 4. **The entire bond leg** — the bond mint, the quantity, and both parties. The
    bond amount is a plain `u64` in a public `transfer_checked`.
-5. **Proof-context creation and closure** — three accounts appear, then vanish,
-   with sizes and rent that identify them as a confidential transfer.
+5. **Proof-context creation and closure** — four settlement contexts appear,
+   then vanish: the three standard transfer contexts plus Veil's INV-22 exact-
+   payment binding context. Their sizes and rent identify the operation as a
+   confidential transfer.
 6. **The fact that a confidential transfer occurred**, and that it was a Veil
    settlement.
 7. **Compliance state** — registry membership and approval status of both
@@ -193,9 +195,11 @@ This is where an honest model has to go further than "the ciphertext is secure":
   everything.** If the buyer deposits exactly the trade amount and immediately
   settles, the deposit is public and equals the hidden amount.
 
-The mitigation for the last two is behavioural, not cryptographic: fund vaults
-with amounts unrelated to any single trade, and reuse them. Veil does not enforce
-this and **should not claim the privacy that only careful usage would provide**.
+Veil's behavioural mitigation is the **public cash reserve**: a visible envelope
+above the private agreed payment. The seller receives only the private amount
+and the unused balance returns to the buyer. Setting the reserve equal to the
+payment reveals the supposedly private value, so the interface explains the
+difference but does not pretend this metadata leak is solved cryptographically.
 
 ---
 

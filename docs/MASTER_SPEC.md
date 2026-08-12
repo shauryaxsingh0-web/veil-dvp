@@ -288,7 +288,7 @@ constraint (bytes, compute units) in `docs/LIMITATIONS.md`.
 
 **Amendment, 2026-08-12 — this is the path that was taken, and it worked.** Both
 legs do settle atomically in one instruction: `settle_confidential` serialises to
-**977 B** against the 1,232-byte cap and consumes **116,741–197,741 CU** against
+**977 B** against the 1,232-byte cap and consumes **115,243–197,741 CU** against
 the 200,000 default. Two constraints were discovered by measurement rather than
 predicted:
 
@@ -393,28 +393,30 @@ executed and observed, never if it merely looks true.
 - [x] Programs build reproducibly — pinned toolchain, committed `Cargo.lock`,
       zero warnings.
 - [x] Required tests pass, happy path **and** adversarial — 188 workspace, 17
-      verifier, 68 frontend.
+      verifier, 72 frontend.
 - [x] A real local-validator settlement succeeds — 20/20 claims.
 - [x] Both settlement legs reconcile exactly — the seller decrypts exactly the
       agreed price with their own key; the buyer decrypts the residual with
       theirs; the buyer cannot read the seller's balance.
 - [x] Deliberately malicious cases fail — three INV-22 attacks, a replay, a
       withdrawal replay and a premature reclaim, each rejected **by name**.
-- [x] Frontend demonstrates the complete flow — 13 routes and a twelve-step
-      guided demo including the underpayment refusal.
+- [x] Frontend demonstrates the complete flow — a clearly labelled simulated
+      settlement surface and exactly nine guided steps including underpayment
+      refusal.
 - [x] Transaction signatures available — every measured transaction in
       `artifacts/m4-integrated-settlement.json` carries its real signature from
       the isolated validator.
 - [x] Documentation matches the implementation — reconciled in this revision.
 - [x] No secrets or private keys committed — `scripts/secret-scan.sh`, run
       locally and in CI.
-- [x] Unsupported features labelled, not simulated — the local-validator adapter
-      reports `unavailable`; discovery is labelled `Demo`.
+- [x] Unsupported features labelled, not overstated — the local-validator adapter
+      reports `unavailable`; the public walkthrough is labelled simulated and
+      dormant discovery URLs redirect to Create settlement.
 - [ ] **Explorer links** — these require a public cluster and there is none.
 - [ ] **A public-cluster deployment and an externally reproducible live
       demonstration.** This is the only substantive box left, and it is what
       separates a pre-deployment release candidate from a finished one.
 - [ ] Owner can explain the product and its main security invariants — the
-      material for this is `docs/FOUNDER_WALKTHROUGH.md` and
-      `docs/DEMO_SCRIPT.md`; whether it is true is not something a repository
+      material for this is `docs/HACKER_HOUSE_APPLICATION.md` and
+      `docs/DEMO_VIDEO_SCRIPT.md`; whether it is true is not something a repository
       can assert.

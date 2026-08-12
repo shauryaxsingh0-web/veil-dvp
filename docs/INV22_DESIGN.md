@@ -100,7 +100,7 @@ orders handles `source, destination, auditor`, matching the pubkey order
   lamports, recovered on close).
 - Curve work on chain: 2 `multiply_ristretto` + 2 `add_ristretto`. **Measured**
   as part of the whole instruction: `settle_confidential` consumed
-  **116,741–197,741 CU** across two runs of identical code. The spread is the
+  **115,243–197,741 CU** across runs of identical code. The spread is the
   `find_program_address` bump-miss effect already documented for `settle_public`,
   not INV-22 variance. Worst observed is 2,259 under the 200,000 default, so an
   explicit `SetComputeUnitLimit` is mandatory.

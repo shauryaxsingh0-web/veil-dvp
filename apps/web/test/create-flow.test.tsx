@@ -37,9 +37,12 @@ async function fillDetails(
 ) {
   await user.type(screen.getByLabelText("Quantity"), overrides.quantity ?? "100");
   await user.type(screen.getByLabelText("Other party"), otherParty);
-  await user.type(screen.getByLabelText("Payment amount"), overrides.price ?? "95000.00");
   await user.type(
-    screen.getByLabelText("Amount reserved"),
+    screen.getByLabelText("Private agreed payment"),
+    overrides.price ?? "95000.00",
+  );
+  await user.type(
+    screen.getByLabelText("Public cash reserve"),
     overrides.reserved ?? "120000.00",
   );
 }
@@ -57,7 +60,7 @@ describe("required-field validation", () => {
 
     const errors = await screen.findAllByRole("alert");
     expect(errors.length).toBeGreaterThanOrEqual(3);
-    // Three times, correctly: quantity, payment amount and amount reserved
+    // Three times, correctly: quantity, private payment and public reserve
     // are each empty and each says so on its own field.
     expect(screen.getAllByText("Enter an amount.")).toHaveLength(3);
     expect(
@@ -77,9 +80,18 @@ describe("required-field validation", () => {
 
     expect(
       await screen.findByText(
-        "Reserve at least the payment amount, otherwise the exchange cannot complete.",
+        "The public cash reserve must be at least the private agreed payment.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("keeps the private payment and public reserve independent", async () => {
+    const user = userEvent.setup();
+    renderFlow();
+
+    expect(screen.getByText("These are not two prices.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Private agreed payment"), "95000.00");
+    expect(screen.getByLabelText("Public cash reserve")).toHaveValue("");
   });
 
   it("refuses a fractional quantity for a whole-unit asset", async () => {
@@ -148,7 +160,7 @@ describe("review and creation", () => {
 
     await user.click(screen.getByRole("button", { name: "Create settlement" }));
 
-    expect(await screen.findByText("Settlement created")).toBeInTheDocument();
+    expect(await screen.findByText("Demo settlement created")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View settlement" })).toHaveAttribute(
       "href",
       expect.stringContaining("/settlements/"),

@@ -1,5 +1,13 @@
 # M4 Phase A — Confidential Settlement Feasibility
 
+> **Historical feasibility record.** This document records the evidence that
+> justified building Phase B. Its projected three-context layout and statements
+> about a not-yet-written instruction are not the current project status.
+> `settle_confidential` now exists, adds the fourth INV-22 amount-binding context,
+> serializes to 977 bytes and has executed end to end on an isolated validator.
+> Current evidence: `artifacts/m4-integrated-settlement.json`,
+> `docs/INV22_DESIGN.md` and `docs/SECURITY_INVARIANTS.md`.
+
 **Rev 5 · 2026-08-11.** Supersedes revs 1–4 entirely. Earlier verdicts were
 rewritten rather than layered; where a previous revision was wrong, this one says
 so and says why.

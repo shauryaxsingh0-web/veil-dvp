@@ -68,7 +68,7 @@ export default async function ReceiptPage({
               </p>
             </DataRow>
 
-            <DataRow label="Payment amount">
+            <DataRow label="Private agreed payment">
               {/* Masked on a receipt too. Revealing is a local, deliberate act. */}
               <PaymentReveal id={settlement.id} />
               <p className="meta">Protected — not published anywhere.</p>

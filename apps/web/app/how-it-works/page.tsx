@@ -103,14 +103,17 @@ export default async function SecurityPage() {
       </div>
 
       <section className="stack-5">
-        <h2 className="heading">Evidence</h2>
+        <h2 className="heading">Protocol proof</h2>
+        <p className="body-secondary">
+          Separate from the simulated frontend, these measurements come from real Veil
+          programs executing a complete confidential settlement on an isolated Solana
+          validator.
+        </p>
         {evidence ? (
           <Card>
             <div className="stack-5">
               <p className="body-secondary">
-                Measured from a complete settlement executed against a real local
-                validator running the deployed programs. Every claim below either held or
-                the run failed.
+                Every claim below either held in that run or the verification failed.
               </p>
               <DataList>
                 <DataRow label="Claims checked">

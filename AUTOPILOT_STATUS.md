@@ -48,7 +48,7 @@ Everything in this section was **executed and observed** in the release run of
 |---|---|
 | `bash scripts/verify.sh` | **PASS — 17 checks** |
 | `bash scripts/verify.sh --full` | **PASS — 21 checks**, including a real settlement |
-| `cd apps/web && npm run verify` | **PASS** — prettier, eslint, tsc, 68 tests, `next build` |
+| `cd apps/web && npm run verify` | **PASS** — prettier, eslint, tsc, 72 tests, `next build` |
 
 ### The counts
 
@@ -56,10 +56,10 @@ Everything in this section was **executed and observed** in the release run of
 |---|---|
 | Rust workspace tests | **188**, 0 failed |
 | Confidential-balance verifier tests (out of workspace) | **17** |
-| Frontend tests / suites | **68 / 7** |
+| Frontend tests / suites | **72 / 8** |
 | Integrated settlement claims | **20 / 20** |
-| Security invariants | **22**, of which 19 enforced with adversarial evidence |
-| Frontend routes | **13** |
+| Security invariants | **22**: 18 enforced, 3 partial, 1 blocked on deployment |
+| Public product destinations | **5** |
 
 ### The measurements
 
@@ -69,8 +69,8 @@ the low end.**
 
 | Quantity | Value |
 |---|---|
-| `settle_confidential` | **977 B**, 21 accounts, 7 writable, **116,741–197,741 CU** |
-| `create_quote_confidential` (hook fires) | 752 B, 15 accounts, 99,959–132,959 CU |
+| `settle_confidential` | **977 B**, 21 accounts, 7 writable, **115,243–197,741 CU** |
+| `create_quote_confidential` (hook fires) | 752 B, 15 accounts, 83,459–140,459 CU |
 | `prepare_confidential_escrow` | 570 B, 11 accounts, 48,177–52,677 CU |
 | `withdraw_confidential_escrow` | **526 B**, 11 accounts, 26,384–30,884 CU |
 | Range-proof context verification | **1,205 B**, 200,000 CU — must be its own tx |

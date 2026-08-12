@@ -10,7 +10,7 @@ export function Footer() {
           Veil is an unaudited predeployment prototype. It is not currently intended for
           real assets or real money.
         </p>
-        <p>Mock assets · local testing only</p>
+        <p>Simulated frontend · mock assets · local testing only</p>
       </div>
     </footer>
   );

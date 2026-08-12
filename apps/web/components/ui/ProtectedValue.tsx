@@ -21,7 +21,7 @@ import type { TokenAmount } from "@/lib/domain";
  */
 export function ProtectedValue({
   onReveal,
-  label = "Payment amount",
+  label = "Private agreed payment",
   canReveal = true,
   unavailableNote = "Only the parties can reveal this",
 }: {

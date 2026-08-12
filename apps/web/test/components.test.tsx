@@ -80,7 +80,7 @@ describe("double submission", () => {
 describe("source labelling", () => {
   it("says demo data for the demo adapter", () => {
     render(<SourceLabel source="demo" />);
-    expect(screen.getByText("Demo data")).toBeInTheDocument();
+    expect(screen.getByText("Simulated data")).toBeInTheDocument();
   });
 
   it("says local validator for a real one", () => {

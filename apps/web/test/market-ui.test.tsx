@@ -97,7 +97,7 @@ describe("the market view", () => {
     render(
       <MarketView listings={listings} requests={requests} now={now} initialQuery="" />,
     );
-    expect(screen.getByText("Demo data")).toBeInTheDocument();
+    expect(screen.getByText("Simulated data")).toBeInTheDocument();
   });
 });
 

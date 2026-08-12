@@ -14,7 +14,7 @@ system for tokenized financial assets on Solana.
 > quotes cannot be altered or replayed, and at least the cash amount is
 > confidential.
 
-**Educational devnet prototype for a Solana Hacker House London application.
+**Educational isolated-local-validator prototype for a Solana Hacker House London application.
 Deadline 2026-08-31. Unaudited. Mock assets only. Never mainnet.**
 
 **Current state: M4 complete; pre-deployment release candidate.**
@@ -23,10 +23,11 @@ against an isolated local validator with **no stand-ins anywhere** — no LiteSV
 no CPI spike, no `spl-token` CLI. INV-22 is enforced by executed attack and the
 confidential lifecycle terminates.
 
-`apps/web` is a complete Next.js product: **13 routes, 68 tests across 7 suites**,
-prettier / eslint / tsc / `next build` all clean.
+`apps/web` is a clearly labelled simulated settlement walkthrough: **72 tests
+across 8 suites**, prettier / eslint / tsc / `next build` all clean. It sends no
+Solana transaction.
 
-**Educational devnet-class prototype for a Solana Hacker House London
+**Educational isolated-local-validator prototype for a Solana Hacker House London
 application. Deadline 2026-08-31. Unaudited. Mock assets only. Never mainnet.**
 
 ### Counts, all observed in the release run
@@ -35,10 +36,10 @@ application. Deadline 2026-08-31. Unaudited. Mock assets only. Never mainnet.**
 |---|---|
 | Rust workspace tests | **188** |
 | Confidential-balance verifier tests (out of workspace) | **17** |
-| Frontend tests / suites | **68 / 7** |
+| Frontend tests / suites | **72 / 8** |
 | Integrated settlement claims | **20 / 20** |
 | Security invariants | **22** (`INV-01`…`INV-22`) |
-| Frontend routes | **13** |
+| Public product destinations | **5** |
 | `scripts/verify.sh` checks | 17 fast · **21** with `--full` |
 
 fmt and clippy clean; `anchor build` emits zero warnings. Known gaps:
@@ -51,8 +52,8 @@ From `artifacts/m4-integrated-settlement.json`
 
 | Quantity | Value |
 |---|---|
-| `settle_confidential` | **977 B**, 21 accounts, 7 writable, **116,741–197,741 CU** |
-| `create_quote_confidential` (hook fires) | 752 B, 15 accounts, 99,959–132,959 CU |
+| `settle_confidential` | **977 B**, 21 accounts, 7 writable, **115,243–197,741 CU** |
+| `create_quote_confidential` (hook fires) | 752 B, 15 accounts, 83,459–140,459 CU |
 | `prepare_confidential_escrow` | 570 B, 11 accounts, 48,177–52,677 CU |
 | `withdraw_confidential_escrow` | **526 B**, 11 accounts, 26,384–30,884 CU |
 | Range-proof context verification | **1,205 B**, 200,000 CU — must be its own tx |
@@ -302,7 +303,7 @@ Twenty-two, `INV-01`…`INV-22`, in `docs/SECURITY_INVARIANTS.md`. **An invarian
 without a passing test is not implemented** — do not mark one `✅ Enforced`
 until a test has been executed and observed to pass.
 
-Nineteen are enforced with adversarial evidence. Three are partial for stated
+Eighteen are enforced with adversarial evidence. Three are partial for stated
 reasons (INV-03, 08, 11) and one is blocked on a deployment that has not happened
 (INV-15). The eight that shape most design decisions:
 
@@ -329,7 +330,7 @@ reasons (INV-03, 08, 11) and one is blocked on a deployment that has not happene
 
 ## Frontend — apps/web
 
-Next.js 16 / React 19, 13 routes, 68 tests. One gate:
+Next.js 16 / React 19, simulated settlement-only walkthrough, 72 tests. One gate:
 
 ```bash
 cd apps/web && npm run verify
@@ -349,8 +350,10 @@ stylistic:
 4. The confidential amount is never in a persistable shape. `revealPayment()` is
    a separate, explicit call.
 
-Discovery is demo-only **by design** — the settlement programs have no listing
-model. Do not invent an on-chain marketplace to make the frontend look real.
+Discovery is not in the release surface. Dormant files remain temporarily, but
+every `/market/**` URL redirects to Create settlement and no visible navigation,
+action or search result exposes them. Do not reintroduce a marketplace for this
+Hacker House release.
 
 ---
 

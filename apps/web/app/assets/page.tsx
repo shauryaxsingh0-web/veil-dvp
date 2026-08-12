@@ -10,7 +10,7 @@ import { getAdapter } from "@/lib/adapter";
 import { ELIGIBILITY_LABEL } from "@/lib/domain";
 import { formatAmount } from "@/lib/format";
 
-export const metadata: Metadata = { title: "My assets" };
+export const metadata: Metadata = { title: "Demo holdings" };
 export const dynamic = "force-dynamic";
 
 /**
@@ -28,10 +28,9 @@ export default async function AssetsPage() {
   return (
     <div className="page stack-6">
       <div className="stack">
-        <h1 className="title">My assets</h1>
-        <p className="lede">
-          What you hold, what is committed to a trade, and what you can settle with.
-        </p>
+        <p className="label-caps">Demo workspace</p>
+        <h1 className="title">Simulated holdings</h1>
+        <p className="lede">Mock balances used only to explain the settlement journey.</p>
       </div>
 
       <section className="stack-5" aria-labelledby="bonds">
@@ -47,8 +46,8 @@ export default async function AssetsPage() {
             <EmptyState
               title="You do not hold any bonds"
               action={
-                <Link href="/market" className="btn btn--primary">
-                  Explore bonds
+                <Link href="/settlements/new" className="btn btn--primary">
+                  Create settlement
                 </Link>
               }
             >

@@ -308,7 +308,7 @@ account it did not create.
 **Proven by:** `tests/integration/custody.rs` — after settle/cancel/expire, assert vault balance
 is 0, vault is closed, and no user account has a live delegate.
 
-**Status:** 🟠 Partial
+**Status:** ✅ Enforced
 
 ---
 
@@ -575,7 +575,7 @@ has to reuse a context built for another transfer.
 
 **Cost, measured rather than assumed:** one extra account and one extra
 proof-context transaction. `settle_confidential` is **977 B** (21 accounts, 7
-writable) leaving 255 B of margin, and **116,741–197,741 CU** across runs of
+writable) leaving 255 B of margin, and **115,243–197,741 CU** across runs of
 identical code — the `find_program_address` bump-miss spread, not INV-22
 variance. Worst observed is 2,259 CU under the 200,000 default, so an explicit
 `SetComputeUnitLimit` is mandatory.
@@ -615,7 +615,7 @@ Full derivation from pinned crate source: [`INV22_DESIGN.md`](./INV22_DESIGN.md)
 
 ### Where that leaves the set
 
-**Nineteen invariants are enforced with adversarial evidence** — INV-01, 02, 04,
+**Eighteen invariants are enforced with adversarial evidence** — INV-01, 02, 04,
 05, 06, 07, 09, 10, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22 (with INV-17 carrying
 its documented caveat about which layer is reachable).
 

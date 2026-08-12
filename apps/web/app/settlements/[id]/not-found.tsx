@@ -14,7 +14,7 @@ export default function SettlementNotFound() {
             </p>
           </div>
           <Link href="/" className="btn btn--primary">
-            Back to home
+            Back to overview
           </Link>
         </div>
       </Card>

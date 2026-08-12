@@ -1,5 +1,11 @@
 # Veil DvP — Roadmap and Risk Register
 
+> Historical build roadmap. The Hacker House release scope is now the
+> settlement-only product described in the root README. Marketplace discovery,
+> browser wallet/proof generation, authentication, KYC operations and public
+> deployment are deliberately deferred; milestone counts below record the path
+> taken and are not the current release checklist.
+
 **Deadline:** 2026-08-31 · **Started:** 2026-08-10 · **Working days available:** ~21
 
 **Prime directive:** protect the working public-DvP vertical slice. A polished,

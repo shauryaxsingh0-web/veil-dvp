@@ -592,10 +592,10 @@ export class DemoAdapter implements VeilAdapter {
 
   async network(): Promise<NetworkStatus> {
     return {
-      label: "Demo",
+      label: "Simulated UI",
       kind: "demo",
       connected: true,
-      note: "Nothing here touches a blockchain. Figures mirror a real recorded settlement.",
+      note: "These screens use demonstration data and send no Solana transactions. Protocol proof is recorded separately.",
       paused: false,
     };
   }
@@ -1203,8 +1203,8 @@ const PAGES: SearchResult[] = [
   {
     id: "page-assets",
     kind: "page",
-    title: "My assets",
-    subtitle: "Bonds held, reserved and available cash",
+    title: "Demo holdings",
+    subtitle: "Simulated balances used by settlement walkthroughs",
     href: "/assets",
   },
   {

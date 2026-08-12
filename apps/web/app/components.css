@@ -89,6 +89,10 @@
   gap: var(--space-3);
 }
 
+.topbar__create {
+  white-space: nowrap;
+}
+
 /* The mobile nav is a plain disclosure, not a drawer: fewer moving parts,
    and it keeps focus order identical to the visual order. */
 .nav--mobile {
@@ -123,6 +127,9 @@
   .topbar__inner {
     padding: 0 var(--space-4);
     gap: var(--space-3);
+  }
+  .topbar__create--desktop {
+    display: none;
   }
 }
 

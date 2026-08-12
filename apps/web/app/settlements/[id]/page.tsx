@@ -120,15 +120,15 @@ export default async function SettlementPage({
               <span className="numeric">{formatAmount(settlement.quantity)}</span>
               <p className="meta">{settlement.assetSold.name}</p>
             </DataRow>
-            <DataRow label="Payment">
+            <DataRow label="Private agreed payment">
               <PaymentReveal id={settlement.id} />
               <p className="meta">Protected. Only the two parties can see this amount.</p>
             </DataRow>
             {settlement.amountReserved ? (
-              <DataRow label="Amount reserved">
+              <DataRow label="Public cash reserve">
                 <span className="numeric">{formatAmount(settlement.amountReserved)}</span>
                 <p className="meta">
-                  Set above the payment so the payment stays private.
+                  The visible cash envelope. Anything unused returns to the buyer.
                 </p>
               </DataRow>
             ) : null}

@@ -72,16 +72,13 @@ capture() { # capture <name> <path> <height> <expected-substring>
 
 echo "Capturing from $BASE"
 
-capture 01-dashboard         "/"                              1500 "Needs your attention"
-capture 02-market            "/market"                        1600 "Demo data"
-capture 03-settlements       "/settlements"                   1500 "<h1 class=\"title\">Settlements</h1>"
-capture 04-settlement-detail "/settlements/s-2190"            2200 "Progress"
-capture 05-how-it-works      "/how-it-works"                  1900 "How it works"
-capture 06-demo              "/demo"                          1500 "Guided demo"
-capture 07-create-flow       "/settlements/new"               1400 "Create settlement"
-capture 08-assets            "/assets"                        1400 "My assets"
-capture 09-receipt           "/settlements/s-2190/receipt"    1600 "Receipt"
-capture 10-market-listing    "/market/sell/l-102"             1500 "Request terms"
+capture 01-overview          "/"                              1500 "Demo workspace"
+capture 02-settlements       "/settlements"                   1500 "<h1 class=\"title\">Settlements</h1>"
+capture 03-settlement-detail "/settlements/s-2190"            2200 "Private agreed payment"
+capture 04-protocol-proof    "/how-it-works"                  2000 "Protocol proof"
+capture 05-guided-demo       "/demo"                          1600 "A settlement, start to finish"
+capture 06-create-flow       "/settlements/new"               1500 "Private agreed payment"
+capture 07-receipt           "/settlements/s-2190/receipt"    1600 "Exchange completed"
 
 echo
 if [ "$FAIL" -eq 0 ]; then

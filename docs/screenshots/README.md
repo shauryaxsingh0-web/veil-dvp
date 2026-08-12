@@ -1,9 +1,9 @@
 # Screenshots — what they are and how they were captured
 
 Every image in this directory is a **real capture of the running application**,
-not a mockup, not a design file, and not retouched. They are all taken in **demo
-mode**, which is the only mode that works end to end today, and the demo labels
-visible in them are part of the evidence rather than something to crop out.
+not a mockup, not a design file, and not retouched. They are all captures of the
+**simulated product walkthrough**. Those labels are part of the evidence rather
+than something to crop out.
 
 ---
 
@@ -13,7 +13,7 @@ Headless Chrome against the development server. No plugin, no screenshot
 service, nothing that could alter the page:
 
 ```bash
-cd apps/web && npm install && npm run dev
+cd apps/web && npm ci && npm run dev
 ```
 
 ```bash
@@ -37,16 +37,13 @@ page rather than a fold.
 
 | File | Route | What it is evidence of |
 |---|---|---|
-| `01-dashboard.png` | `/` | Work-first home: what needs you, the four counts, market preview, recent activity. Note the `Demo` chip in the header — the network indicator is never absent. |
-| `02-market.png` | `/market` | Discovery as a noticeboard: two sides, nine filters, eligibility per row. Every record carries a demo label because none of this is on chain. |
-| `03-settlements.png` | `/settlements` | Full history across four tabs, with search, sort and a privacy filter. |
-| `04-settlement-detail.png` | `/settlements/s-2190` | The core screen. Protected payment shown as `••••••` with an explicit **Reveal privately** action; reserved amount public; the seven-stage timeline tagged `On Solana` / `Visible to everyone` / `Amount protected`; and the banner stating plainly that **no transaction signatures exist for demo data**. |
-| `05-how-it-works.png` | `/how-it-works` | The six protections, each carrying the real measured evidence from `artifacts/`. |
-| `06-demo.png` | `/demo` | The twelve-step guided demo, including the underpayment refusal. |
-| `07-create-flow.png` | `/settlements/new` | The guided four-step create flow. |
-| `08-assets.png` | `/assets` | Holdings split available / reserved / pending, plus protected cash that must be deliberately revealed. |
-| `09-receipt.png` | `/settlements/s-2190/receipt` | Receipt and the sanitized evidence download. |
-| `10-market-listing.png` | `/market/sell/l-102` | A listing detail with **Request terms** — Veil is not an order book, so this opens a negotiation rather than executing a trade. |
+| `01-overview.png` | `/` | The explicitly labelled Demo workspace, settlement actions and recent simulated activity. |
+| `02-settlements.png` | `/settlements` | Settlement-only history across four tabs, with search, sort and a privacy filter. |
+| `03-settlement-detail.png` | `/settlements/s-2190` | The core screen: private agreed payment masked by default, public cash reserve separate, and a seven-stage timeline. |
+| `04-protocol-proof.png` | `/how-it-works` | The visible boundary between the simulated frontend and measurements from real programs on an isolated validator. |
+| `05-guided-demo.png` | `/demo` | The nine-step settlement walkthrough, starting with creation and including the simulated underpayment refusal. |
+| `06-create-flow.png` | `/settlements/new` | The four-step simulated create flow and the explanation that reserve and payment are not two prices. |
+| `07-receipt.png` | `/settlements/s-2190/receipt` | Receipt and the sanitized evidence download. |
 
 ---
 
@@ -54,14 +51,14 @@ page rather than a fold.
 
 Stated so nobody has to infer it:
 
-- **No wallet is connected in any of them.** The wallet boundary is real, but
-  these captures were taken without a wallet extension installed, which is why
-  the header shows the demo indicator rather than an address.
+- **No wallet is connected in any of them.** Wallet connection is deliberately
+  outside this release because the simulated adapter cannot submit a Veil
+  settlement.
 - **No real settlement is shown.** Every settlement in these images is
   deterministic demo data. The application never fabricates a transaction
   signature — where a real adapter would return one, it returns nothing and the
   screen says the step was simulated. That is visible in
-  `04-settlement-detail.png`.
+  `03-settlement-detail.png`.
 - **No confidential amount is revealed in any capture.** The reveal is an
   explicit local action by the key holder and was deliberately not performed
   before capturing, so no plaintext price is committed to this repository.

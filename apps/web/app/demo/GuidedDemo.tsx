@@ -37,33 +37,6 @@ interface Step {
 
 const STEPS: readonly Step[] = [
   {
-    id: "list",
-    heading: "The seller lists a bond",
-    plain:
-      "A dealer holding 100 mock treasury notes offers them on the market. The listing says what the bond is and how much is available — never a price.",
-    result: "100 GILT-35 discoverable by approved institutions.",
-    evidence:
-      "Discovery is a noticeboard held by this application. It is not on a blockchain: the settlement programs have no listing model at all.",
-  },
-  {
-    id: "find",
-    heading: "A buyer finds it",
-    plain:
-      "An asset manager searches for the issuer and opens the opportunity. They can see the bond, the quantity and whether they are allowed to hold it.",
-    result: "Opportunity opened. Participant checks show the buyer is approved.",
-    evidence:
-      "Eligibility is read from the Participant record the eligibility-hook program keeps for this mint.",
-  },
-  {
-    id: "terms",
-    heading: "The buyer requests private terms",
-    plain:
-      "They ask the seller for terms on the quantity they want. The payment is agreed between the two of them, off the record.",
-    result: "Terms requested for 100 GILT-35. Payment agreed privately at 95,000.",
-    evidence:
-      "No price is published at any point. The agreed amount only ever exists as an encrypted commitment inside the settlement.",
-  },
-  {
     id: "create",
     heading: "The seller creates a settlement",
     plain:
@@ -164,8 +137,9 @@ export function GuidedDemo({ settlementId }: { readonly settlementId: string }) 
     const adapter = getAdapter();
 
     if (step.kind === "refusal") {
-      // The refusal is a real adapter call that really fails, not a scripted
-      // pause: the demo shows the rejection path being taken.
+      // The demo adapter exercises its rejection path rather than pausing on a
+      // scripted slide. It still sends no transaction and is labelled as
+      // simulation throughout this screen.
       const result = await adapter.attemptUnderpayment(settlementId);
       if (!result.ok) {
         setRefusal(result.error.message);
@@ -188,7 +162,9 @@ export function GuidedDemo({ settlementId }: { readonly settlementId: string }) 
         <p className="label-caps">
           Step {index + 1} of {STEPS.length}
         </p>
-        <Badge tone="neutral">Demo data · nothing touches a blockchain</Badge>
+        <Badge tone="neutral">
+          Simulated product walkthrough · no transaction is sent
+        </Badge>
       </div>
 
       <Card variant={step.kind === "refusal" ? "default" : "default"}>
@@ -200,19 +176,21 @@ export function GuidedDemo({ settlementId }: { readonly settlementId: string }) 
 
           {outcome === "pending" ? (
             <Button variant="primary" size="lg" onClick={run} busy={running}>
-              {step.kind === "refusal" ? "Attempt the underpayment" : "Run this step"}
+              {step.kind === "refusal"
+                ? "Simulate underpayment"
+                : "Show simulated result"}
             </Button>
           ) : null}
 
           {outcome === "ok" ? (
             <Note tone="info" role="status">
-              {step.result}
+              <strong>Simulated result:</strong> {step.result}
             </Note>
           ) : null}
 
           {outcome === "rejected" ? (
             <Note tone="critical" role="alert">
-              <strong>{refusal ?? step.result}</strong>
+              <strong>Simulated rejection: {refusal ?? step.result}</strong>
               <p style={{ marginTop: "var(--space-2)" }}>
                 This is the protection working. The bonds stayed with the seller and the
                 buyer&rsquo;s reserved funds were untouched.
@@ -221,7 +199,7 @@ export function GuidedDemo({ settlementId }: { readonly settlementId: string }) 
           ) : null}
 
           {outcome !== "pending" && step.evidence ? (
-            <Disclosure summary="Advanced evidence">
+            <Disclosure summary="Recorded protocol evidence">
               <p className="body-secondary">{step.evidence}</p>
             </Disclosure>
           ) : null}
@@ -260,7 +238,11 @@ export function GuidedDemo({ settlementId }: { readonly settlementId: string }) 
       <Card>
         <div className="stack">
           <h3 className="subheading">The whole story</h3>
-          <ol className="timeline" style={{ marginTop: "var(--space-4)" }}>
+          <ol
+            className="timeline"
+            aria-label="Nine-step settlement walkthrough"
+            style={{ marginTop: "var(--space-4)" }}
+          >
             {STEPS.map((s, i) => {
               const state =
                 outcomes[s.id] === "rejected"

@@ -2,14 +2,14 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { SourceLabel } from "@/components/ui/SourceLabel";
+import { Note } from "@/components/ui/Note";
 import { getAdapter } from "@/lib/adapter";
-import { formatRelative, partyLabel } from "@/lib/format";
+import { formatRelative } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
 /**
- * The dashboard answers four questions and stops:
+ * The demo workspace answers three questions and stops:
  *
  *   What needs my attention?  What is moving?  What can I do next?
  *   What happened recently?
@@ -20,34 +20,46 @@ export const dynamic = "force-dynamic";
  */
 export default async function HomePage() {
   const adapter = getAdapter();
-  const [actions, summary, activity, listings, requests, now] = await Promise.all([
+  const [allActions, summary, allActivity, now] = await Promise.all([
     adapter.actionsNeedingYou(),
     adapter.dashboardSummary(),
-    adapter.activity(5),
-    adapter.listSellListings(),
-    adapter.listBuyRequests(),
+    adapter.activity(12),
     adapter.now(),
   ]);
 
-  const marketPreview = listings.filter((l) => !l.isYours).slice(0, 3);
-  const requestPreview = requests.filter((r) => !r.isYours).slice(0, 2);
+  // The demo adapter still contains dormant discovery fixtures so that we do
+  // not need a risky deletion before the event. The release surface is
+  // settlement-only, therefore those records are filtered at the boundary.
+  const actions = allActions.filter((action) => action.href.startsWith("/settlements/"));
+  const activity = allActivity
+    .filter((entry) => entry.href.startsWith("/settlements/"))
+    .slice(0, 5);
 
   return (
     <div className="page stack-7">
-      {/* ---- Welcome ---------------------------------------------------- */}
+      {/* ---- Explicitly simulated workspace ----------------------------- */}
       <section className="stack-5">
         <div className="stack">
-          <h1 className="display">Good morning</h1>
-          <p className="lede">Manage your bond opportunities and settlements.</p>
+          <Badge tone="neutral">Simulated product walkthrough</Badge>
+          <h1 className="display">Demo workspace</h1>
+          <p className="lede">
+            Create and inspect a private asset-for-payment settlement without using real
+            assets or sending a blockchain transaction.
+          </p>
         </div>
         <div className="hero-actions">
-          <Link href="/market" className="btn btn--primary btn--lg">
-            Explore bonds
-          </Link>
-          <Link href="/settlements/new" className="btn btn--secondary btn--lg">
+          <Link href="/settlements/new" className="btn btn--primary btn--lg">
             Create settlement
           </Link>
+          <Link href="/demo" className="btn btn--secondary btn--lg">
+            Run guided demo
+          </Link>
         </div>
+        <Note tone="info">
+          These screens use simulated records. The separate protocol proof under
+          <strong> How it works</strong> comes from real Veil programs executed on an
+          isolated Solana validator.
+        </Note>
       </section>
 
       {/* ---- Needs your attention: the strongest section ----------------- */}
@@ -98,7 +110,7 @@ export default async function HomePage() {
         )}
       </section>
 
-      {/* ---- Four numbers, no more -------------------------------------- */}
+      {/* ---- Three settlement numbers, no portfolio claims ------------- */}
       <section className="stack-5" aria-labelledby="summary">
         <h2 id="summary" className="heading">
           Summary
@@ -120,76 +132,6 @@ export default async function HomePage() {
             <p className="tile__count numeric">{summary.completedThisMonth}</p>
             <p className="tile__label">Completed this month</p>
           </Link>
-          <Link href="/assets" className="tile">
-            <p className="tile__count numeric">{summary.bondsHeld}</p>
-            <p className="tile__label">Bonds held</p>
-          </Link>
-        </div>
-      </section>
-
-      {/* ---- Market preview ---------------------------------------------- */}
-      <section className="stack-5" aria-labelledby="market">
-        <div className="section-head">
-          <h2 id="market" className="heading">
-            In the market
-          </h2>
-          <Link href="/market" className="btn btn--quiet">
-            View market
-          </Link>
-        </div>
-
-        <div className="tiles">
-          <Card flush>
-            <div style={{ padding: "var(--space-4) var(--space-5) 0" }}>
-              <p className="label-caps">Bonds for sale</p>
-            </div>
-            <div className="rows">
-              {marketPreview.map((listing) => (
-                <Link
-                  key={listing.id}
-                  href={`/market/sell/${listing.id}`}
-                  className="rows__item"
-                >
-                  <div className="rows__main">
-                    <p className="rows__title">{listing.bond.name}</p>
-                    <p className="rows__sub">
-                      {listing.bond.issuer} · {listing.quantityAvailable.base.toString()}{" "}
-                      available
-                    </p>
-                  </div>
-                  <div className="rows__end">
-                    <SourceLabel source={listing.source} />
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </Card>
-
-          <Card flush>
-            <div style={{ padding: "var(--space-4) var(--space-5) 0" }}>
-              <p className="label-caps">Requests to buy</p>
-            </div>
-            <div className="rows">
-              {requestPreview.map((request) => (
-                <Link
-                  key={request.id}
-                  href={`/market/buy/${request.id}`}
-                  className="rows__item"
-                >
-                  <div className="rows__main">
-                    <p className="rows__title">{request.wantedIssuer}</p>
-                    <p className="rows__sub">
-                      {partyLabel(request.buyer)} ·{" "}
-                      {request.quantityWanted.base.toString()} wanted
-                    </p>
-                  </div>
-                  <div className="rows__end">
-                    <SourceLabel source={request.source} />
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </Card>
         </div>
       </section>
 
