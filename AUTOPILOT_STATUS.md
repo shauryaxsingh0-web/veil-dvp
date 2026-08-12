@@ -20,7 +20,7 @@ valid work; that work was kept, not discarded.
 
 ## 2. Current phase
 
-**Phases 2, 3, 4, 4B, 5 and 6 COMPLETE.** Phase 2 was the real integrated confidential
+**Phases 2, 3, 4, 4B, 5 and 6 COMPLETE. Phase 7 (frontend) SUBSTANTIALLY COMPLETE.** Phase 2 was the real integrated confidential
 settlement; Phase 3 was proving INV-22 by attack. Both are done.
 
 A confidential delivery-versus-payment now executes end to end against the two
@@ -42,9 +42,8 @@ hold** on a real validator.
 
 ## 3. Current task
 
-**Phase 7: rebuild `apps/web` to an exceptional standard.** This is the largest
-remaining piece and is ~30% of the final project. Nothing of it has been started;
-`apps/web` is still an untracked Next.js scaffold. See §9.
+**Phase 7 remainder, then Phases 8–9.** The frontend is built, tracked, tested
+and passing every gate. What is left is listed in §9.
 
 ## 4. Completed checkpoint commits
 
@@ -70,6 +69,11 @@ remaining piece and is ~30% of the final project. Nothing of it has been started
 | `dab155b` | **Phase 4: `withdraw_confidential_escrow` — lifecycle terminates** |
 | `592309e` | **Phase 4B: terminal-route audit + the reclaim defect it found** |
 | `d8f43af` | **Phase 5: confidential adversarial suite + property tests** |
+| `c5cc871` | **Phase 6: one-command verification, secret scan, storage report** |
+| `d38c6f1` | Artifacts refreshed from the final `--full` run |
+| `2380ced` | **Phase 7.1: design system, app shell, typed adapter boundary** |
+| `d203644` | **Phase 7.2: the five product routes, in plain language** |
+| `6ab4320` | **Phase 7.3: 36 frontend tests across 4 suites** |
 
 ## 5. Tests currently passing
 
@@ -79,11 +83,14 @@ remaining piece and is ~30% of the final project. Nothing of it has been started
 - `anchor build`: 0 warnings, 0 errors
 - fmt + clippy (`-D warnings`) clean across workspace and all three tool crates
 
-Added this session: 5 encoding-parity, 9 confidential-quote, 11 escrow-guard,
-12 confidential-lifecycle adversarial, 10 property tests.
+**Frontend: 36 tests, 4 suites**, all passing:
 
-One command runs everything: `bash scripts/verify.sh` (17 checks, no validator
-needed) or `bash scripts/verify.sh --full` (adds the real settlement).
+```bash
+cd apps/web && npm run verify   # format, lint, typecheck, test, build
+```
+
+One command runs the backend: `bash scripts/verify.sh` (17 checks, no validator
+needed) or `bash scripts/verify.sh --full` (20 checks, adds the real settlement).
 
 ## 6. Exact measurements obtained
 
@@ -136,60 +143,41 @@ None — tree is clean apart from untracked `apps/`.
 
 ## 9. Next implementation action
 
-**Phase 7 — rebuild `apps/web` to an exceptional standard.**
+**Phase 7 is substantially complete.** `apps/web` is tracked, builds clean, and
+passes prettier / eslint / tsc / 36 tests / `next build`.
 
-This is the single largest remaining piece and the user weights it at ~30% of
-the final project. It has **not been started**: `apps/web` is an untracked
-Next.js 16.3 / React 19 scaffold with one 432-line `page.tsx`, a `lib/mock.ts`,
-and 242 lines of CSS. TypeScript strict is already on. It is deliberately still
-untracked — committing a half-built UI is worse than committing none.
+### Routes implemented
 
-It was NOT started this session on purpose. The quality bar set is
-"credible beside Stripe, Linear, Fireblocks, Copper, Bloomberg, Clear Street",
-and starting it with a third of a context window would have produced exactly the
-template-looking result the brief forbids. It needs a full session.
+| Route | State |
+|---|---|
+| `/` | Home — headline, one primary action, three categories, recent list |
+| `/settlements/new` | Guided 4-step create flow with validation + eligibility |
+| `/settlements/[id]` | Details, timeline, collapsed Advanced details |
+| `/settlements/[id]/receipt` | Receipt + sanitized evidence download |
+| `/security` | Six plain protections + real measured evidence |
+| `/demo` | Nine-step guided demo incl. the underpayment refusal |
+| `error` / `global-error` / `not-found` / `loading` | Route-level states |
 
-### Build it in this order
+### What remains on the frontend
 
-1. **Design system first, screens second.** `app/globals.css` with real tokens:
-   colour, a typographic scale, spacing, radius, elevation, focus rings, motion
-   (and `prefers-reduced-motion`). Institutional and restrained — no gradients,
-   no glassmorphism, no neon. Decide the system before drawing a screen.
-2. **Typed domain + adapter boundary, before any UI calls anything.**
-   `lib/domain.ts` (Quote, Settlement, Participant, ProofContext — mirroring the
-   Rust types and the IDL) and `lib/adapter/{types,demo,localnet,index}.ts`
-   behind ONE interface. The demo adapter must be deterministic and every value
-   it returns must be visibly labelled demo data in the UI. **No fabricated
-   transaction signatures anywhere.** Delete `lib/mock.ts` — it predates this
-   boundary and must not leak into the real adapter.
-3. **Shell** — nav, network indicator (local/demo/devnet), wallet state, pause
-   status, responsive mobile nav.
-4. **Screens**, in value order: Dashboard → Settlement workspace (the timeline:
-   quote → accept → prepare → proofs → settle → withdraw → close, each step
-   marked off-chain/on-chain/public/confidential/awaiting-wallet) → Settlement
-   detail (real evidence: sizes, CU, proof-context status, rent) → Quote
-   creation → Compliance → Security centre → guided Demo mode.
-5. **Then** tests (unit + component + one critical-flow test), `next lint`,
-   `tsc --noEmit`, and a clean production `next build`.
+1. **Wallet integration.** No wallet adapter is wired. The "sign and settle"
+   step is presentational; wallet-rejection and network-mismatch states are
+   modelled in `AdapterError` but have no real producer yet.
+2. **The localnet adapter is deliberately inert.** It reports `unavailable`
+   with the reason rather than returning fixtures. Making it live needs
+   browser proof generation — `solana-zk-sdk 7.0.1` compiled to WebAssembly —
+   because the 4.0.0 family the programs pin cannot produce proofs the ZK
+   program accepts. This is the single largest remaining piece of the product.
+3. **Compliance screen not built.** Participant approval/expiry/revocation is
+   surfaced inside the create flow and the details page, but there is no
+   dedicated administration view.
+4. **No dark theme.** The design system is single-theme by choice.
 
-### Hard rules for that session
+### Then Phases 8 and 9
 
-- The confidential **price must never** appear in a public screen, URL, log,
-  telemetry event or persisted cache. Only in an explicit local private reveal.
-- Never claim "audited". Never claim production-ready.
-- Real protocol numbers come from `artifacts/m4-integrated-settlement.json`
-  (977 B, the CU ranges, rent figures) — the Security centre and Dashboard
-  should read that file rather than hardcode figures.
-- WCAG 2.1 AA where practical, keyboard navigation, no layout shift.
-- `apps/web/AGENTS.md` says this Next.js version has breaking changes and to
-  read `node_modules/next/dist/docs/` before writing code. Do that.
-
-### After Phase 7
-
-Phase 8 (founder documentation + Mermaid diagrams) and Phase 9 (release-candidate
-audit). `docs/TERMINAL_ROUTES.md` and `docs/REPRODUCIBILITY.md` already exist and
-are current; `README.md` has NOT been refreshed for M4 and still describes an
-earlier state.
+Phase 8 (founder documentation, README refresh for M4, Mermaid diagrams) and
+Phase 9 (release-candidate audit). `README.md` has NOT been refreshed and still
+describes an earlier state — that is the first thing Phase 8 should fix.
 
 Three constraints that will otherwise cost a debugging cycle each:
 

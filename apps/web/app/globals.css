@@ -26,7 +26,10 @@
 
   --ink: #171613;
   --ink-secondary: #57544c;
-  --ink-tertiary: #8a8579;
+  /* 4.65:1 on the page background and 4.86:1 on a card — WCAG AA for the
+     13–14px metadata this is used on. The lighter #8a8579 it replaced measured
+     3.52:1 and failed. */
+  --ink-tertiary: #767166;
   --ink-inverse: #ffffff;
 
   --line: #e8e4dc;
