@@ -821,6 +821,11 @@ in that file.
 
 | Document | What it covers |
 |---|---|
+| [`docs/ARCHITECTURE_LAYMAN.md`](docs/ARCHITECTURE_LAYMAN.md) | **Start here.** The whole system with no jargon at all |
+| [`docs/FOUNDER_WALKTHROUGH.md`](docs/FOUNDER_WALKTHROUGH.md) | Every step mapped to the code that implements it and the test that proves it |
+| [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | A rehearsable live demo, the questions you will get, and what must never be claimed |
+| [`docs/DEMO_VIDEO_SCRIPT.md`](docs/DEMO_VIDEO_SCRIPT.md) | The recorded 90–120 second version |
+| [`docs/RELEASE_EVIDENCE.md`](docs/RELEASE_EVIDENCE.md) | Every gate run for this release, with its observed result |
 | [`docs/MASTER_SPEC.md`](docs/MASTER_SPEC.md) | Authoritative specification: assets, programs, quote integrity, pinned versions |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System map, PDA map, settlement sequence, why escrow over delegates |
 | [`docs/SECURITY_INVARIANTS.md`](docs/SECURITY_INVARIANTS.md) | All 22 invariants, their enforcing code and proving tests |
