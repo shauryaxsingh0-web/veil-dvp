@@ -117,6 +117,10 @@ name = "unit_seed_parity"
 path = "unit/seed_parity.rs"
 
 [[test]]
+name = "unit_properties"
+path = "unit/properties.rs"
+
+[[test]]
 name = "integration_hook"
 path = "integration/hook.rs"
 
@@ -167,3 +171,7 @@ path = "confidential/quote.rs"
 [[test]]
 name = "confidential_escrow_guards"
 path = "confidential/escrow_guards.rs"
+
+[[test]]
+name = "adversarial_confidential_lifecycle"
+path = "adversarial/confidential_lifecycle.rs"
