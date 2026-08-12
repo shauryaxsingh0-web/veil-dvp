@@ -24,7 +24,9 @@ dist
 .vercel
 
 # ---- Local agent/editor state (machine-specific, not project config) ----
-.claude/settings.local.json
+# The whole directory: launch.json describes how THIS machine runs the dev
+# server, and settings.local.json is per-user. Neither belongs to the project.
+.claude/
 
 # ---- OS / editor ----
 .DS_Store
