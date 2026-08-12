@@ -872,6 +872,54 @@ pub fn settle_confidential_ix(
     )
 }
 
+/// `withdraw_confidential_escrow`: recover the buyer's unspent confidential
+/// cash from a terminal quote, and leave the vault closable.
+#[allow(clippy::too_many_arguments)]
+pub fn withdraw_confidential_escrow_ix(
+    buyer: &Pubkey,
+    quote: &Pubkey,
+    cash_mint: &Pubkey,
+    destination: &Pubkey,
+    contexts: WithdrawContexts,
+    amount: u64,
+    new_decryptable_available_balance: [u8; 36],
+) -> Instruction {
+    Instruction::new_with_bytes(
+        veil_settlement::ID,
+        &veil_settlement::instruction::WithdrawConfidentialEscrow {
+            args: veil_settlement::instructions::ConfidentialWithdrawArgs {
+                amount,
+                new_decryptable_available_balance,
+            },
+        }
+        .data(),
+        veil_settlement::accounts::WithdrawConfidentialEscrow {
+            buyer: *buyer,
+            quote: *quote,
+            cash_mint: *cash_mint,
+            cash_vault: vault_pda(quote, cash_mint),
+            destination: *destination,
+            equality_proof_context: contexts.equality,
+            range_proof_context: contexts.range,
+            zero_balance_proof_context: contexts.zero_balance,
+            token_program: token_2022_id(),
+        }
+        .to_account_metas(None),
+    )
+}
+
+/// The three proof contexts a confidential withdrawal consumes.
+#[derive(Clone, Copy, Debug)]
+pub struct WithdrawContexts {
+    /// `CiphertextCommitmentEquality` over the balance left behind.
+    pub equality: Pubkey,
+    /// `BatchedRangeProofU64` — solvency: the remainder is non-negative.
+    pub range: Pubkey,
+    /// `ZeroCiphertext` — the remainder is exactly zero, which is what makes
+    /// the withdrawal total and the account closable.
+    pub zero_balance: Pubkey,
+}
+
 /// The four proof-context accounts a confidential settlement consumes.
 ///
 /// Grouped so a caller cannot transpose two of them by accident — they are all

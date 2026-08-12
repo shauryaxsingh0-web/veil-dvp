@@ -12,6 +12,7 @@ pub mod release_quarantine;
 pub mod set_paused;
 pub mod settle_confidential;
 pub mod settle_public;
+pub mod withdraw_confidential_escrow;
 
 pub use accept_quote::*;
 pub use cancel_quote::*;
@@ -27,3 +28,4 @@ pub use release_quarantine::*;
 pub use set_paused::*;
 pub use settle_confidential::*;
 pub use settle_public::*;
+pub use withdraw_confidential_escrow::*;

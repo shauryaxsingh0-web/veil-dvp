@@ -76,17 +76,23 @@ pub(crate) const CONTEXT_BODY_OFFSET: usize = CONTEXT_AUTHORITY_LEN + 1;
 
 /// `ProofType` discriminants, from `solana_zk_sdk`. Named rather than inlined so
 /// a reader can check them against the SDK without decoding a magic number.
-const PROOF_TYPE_CIPHERTEXT_COMMITMENT_EQUALITY: u8 = 3;
+pub(crate) const PROOF_TYPE_ZERO_CIPHERTEXT: u8 = 1;
+pub(crate) const PROOF_TYPE_CIPHERTEXT_COMMITMENT_EQUALITY: u8 = 3;
 pub(crate) const PROOF_TYPE_PUBKEY_VALIDITY: u8 = 4;
+pub(crate) const PROOF_TYPE_BATCHED_RANGE_PROOF_U64: u8 = 6;
 const PROOF_TYPE_BATCHED_RANGE_PROOF_U128: u8 = 7;
 const PROOF_TYPE_BATCHED_GROUPED_CIPHERTEXT_3_HANDLES_VALIDITY: u8 = 12;
 
 /// Byte lengths, checked so a truncated account cannot be read past its end.
-const EQUALITY_CONTEXT_LEN: usize = CONTEXT_BODY_OFFSET + 32 + 64 + 32; // 161
+pub(crate) const EQUALITY_CONTEXT_LEN: usize = CONTEXT_BODY_OFFSET + 32 + 64 + 32; // 161
 const VALIDITY_CONTEXT_LEN: usize = CONTEXT_BODY_OFFSET + 32 * 3 + 128 * 2; // 385
-const RANGE_CONTEXT_LEN: usize = CONTEXT_BODY_OFFSET + 32 * 8 + 8; // 297
+/// `BatchedRangeProofContext` is shared by the U64, U128 and U256 variants —
+/// eight commitments and eight bit lengths — so one constant covers all three.
+pub(crate) const RANGE_CONTEXT_LEN: usize = CONTEXT_BODY_OFFSET + 32 * 8 + 8; // 297
 /// `PubkeyValidityProofContext` is a single ElGamal public key.
 pub(crate) const PUBKEY_VALIDITY_CONTEXT_LEN: usize = CONTEXT_BODY_OFFSET + 32; // 65
+/// `ZeroCiphertextProofContext` is `pubkey(32) ‖ ciphertext(64)`.
+pub(crate) const ZERO_CIPHERTEXT_CONTEXT_LEN: usize = CONTEXT_BODY_OFFSET + 32 + 64; // 129
 
 #[derive(Accounts)]
 pub struct SettleConfidential<'info> {

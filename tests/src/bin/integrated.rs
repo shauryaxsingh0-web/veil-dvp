@@ -100,19 +100,23 @@ use zk::{
         build_batched_grouped_ciphertext_3_handles_validity_proof_data,
         build_batched_range_proof_u128_data, build_ciphertext_ciphertext_equality_proof_data,
         build_ciphertext_commitment_equality_proof_data, build_pubkey_validity_proof_data,
+        build_zero_ciphertext_proof_data,
     },
 };
 use zk_gen::{
     try_combine_lo_hi_ciphertexts, try_combine_lo_hi_openings, try_split_u64,
-    REMAINING_BALANCE_BIT_LENGTH, TRANSFER_AMOUNT_HI_BITS, TRANSFER_AMOUNT_LO_BITS,
+    withdraw::withdraw_proof_data, REMAINING_BALANCE_BIT_LENGTH, TRANSFER_AMOUNT_HI_BITS,
+    TRANSFER_AMOUNT_LO_BITS,
 };
 use zk_proof::{
     proof_data::{
         BatchedGroupedCiphertext3HandlesValidityProofContext,
         BatchedGroupedCiphertext3HandlesValidityProofData, BatchedRangeProofContext,
-        BatchedRangeProofU128Data, CiphertextCiphertextEqualityProofContext,
-        CiphertextCiphertextEqualityProofData, CiphertextCommitmentEqualityProofContext,
-        CiphertextCommitmentEqualityProofData, PubkeyValidityProofContext, PubkeyValidityProofData,
+        BatchedRangeProofU128Data, BatchedRangeProofU64Data,
+        CiphertextCiphertextEqualityProofContext, CiphertextCiphertextEqualityProofData,
+        CiphertextCommitmentEqualityProofContext, CiphertextCommitmentEqualityProofData,
+        PubkeyValidityProofContext, PubkeyValidityProofData, ZeroCiphertextProofContext,
+        ZeroCiphertextProofData,
     },
     state::ProofContextState,
 };
@@ -120,9 +124,9 @@ use zk_proof::{
 use veil_tests::{
     chain::{fatal, json_str, Chain, PACKET_LIMIT},
     dvp::{
-        accept_quote_ix, create_quote_confidential_ix, initialize_config_ix,
-        prepare_confidential_escrow_ix, quote_pda, settle_confidential_ix, vault_pda,
-        ProofContexts,
+        accept_quote_ix, close_quote_ix, create_quote_confidential_ix, initialize_config_ix,
+        prepare_confidential_escrow_ix, quote_pda, reclaim_escrow_ix, settle_confidential_ix,
+        vault_pda, withdraw_confidential_escrow_ix, ProofContexts, WithdrawContexts,
     },
     hook::{
         approve_participant_ix, initialize_elam_ix, initialize_registry_ix, transfer_extra_accounts,
@@ -189,9 +193,11 @@ const ZK_PROGRAM: Pubkey = solana_sdk_ids::zk_elgamal_proof_program::ID;
 
 /// `ProofInstruction` discriminants, in declaration order.
 const IX_CLOSE_CONTEXT_STATE: u8 = 0;
+const IX_VERIFY_ZERO_CIPHERTEXT: u8 = 1;
 const IX_VERIFY_CIPHERTEXT_CIPHERTEXT_EQUALITY: u8 = 2;
 const IX_VERIFY_CIPHERTEXT_COMMITMENT_EQUALITY: u8 = 3;
 const IX_VERIFY_PUBKEY_VALIDITY: u8 = 4;
+const IX_VERIFY_BATCHED_RANGE_PROOF_U64: u8 = 6;
 const IX_VERIFY_BATCHED_RANGE_PROOF_U128: u8 = 7;
 const IX_VERIFY_BATCHED_GROUPED_CIPHERTEXT_3_HANDLES_VALIDITY: u8 = 12;
 
@@ -1266,13 +1272,213 @@ fn main() {
     );
 
     // ================================================================= 10 ==
-    println!("\n== 10. close the contexts and reclaim their rent ==");
+    //
+    // Everything above proved the trade settles. This proves it *ends*: without
+    // a withdrawal the residual is a confidential balance nobody can move, and
+    // a Token-2022 account will not close while it holds one — so the quote
+    // would be settleable but not terminable.
+    println!("\n== 10. recover the residual and terminate the quote ==");
+
+    let vault_before_withdraw = read_ct(&chain, &cash_vault).unwrap_or_else(|| fatal("vault"));
+    let withdraw_proofs = withdraw_proof_data(
+        &vault_before_withdraw.available,
+        RESIDUAL,
+        RESIDUAL,
+        &vault_elgamal,
+    )
+    .unwrap_or_else(|_| fatal("withdraw proof data"));
+
+    // The zero-ciphertext proof is about the balance *after* the withdrawal.
+    // That value is deterministic — `available - amount` — so the buyer can
+    // build the proof before the withdrawal happens. Being satisfiable at all is
+    // what makes the withdrawal provably total.
+    let emptied = vault_before_withdraw.available.subtract_amount(RESIDUAL);
+    let zero_proof = build_zero_ciphertext_proof_data(&vault_elgamal, &emptied)
+        .unwrap_or_else(|_| fatal("zero-ciphertext proof"));
+
+    let w_eq = Keypair::new();
+    let w_range = Keypair::new();
+    let w_zero = Keypair::new();
+    make_context::<CiphertextCommitmentEqualityProofData>(
+        &mut chain,
+        &buyer,
+        &w_eq,
+        &buyer.pubkey(),
+        size_of::<ProofContextState<CiphertextCommitmentEqualityProofContext>>(),
+        IX_VERIFY_CIPHERTEXT_COMMITMENT_EQUALITY,
+        &withdraw_proofs.equality_proof_data,
+        "withdraw:ctx:equality",
+    );
+    make_context::<BatchedRangeProofU64Data>(
+        &mut chain,
+        &buyer,
+        &w_range,
+        &buyer.pubkey(),
+        size_of::<ProofContextState<BatchedRangeProofContext>>(),
+        IX_VERIFY_BATCHED_RANGE_PROOF_U64,
+        &withdraw_proofs.range_proof_data,
+        "withdraw:ctx:range",
+    );
+    make_context::<ZeroCiphertextProofData>(
+        &mut chain,
+        &buyer,
+        &w_zero,
+        &buyer.pubkey(),
+        size_of::<ProofContextState<ZeroCiphertextProofContext>>(),
+        IX_VERIFY_ZERO_CIPHERTEXT,
+        &zero_proof,
+        "withdraw:ctx:zero_balance",
+    );
+
+    let withdraw_contexts = WithdrawContexts {
+        equality: w_eq.pubkey(),
+        range: w_range.pubkey(),
+        zero_balance: w_zero.pubkey(),
+    };
+    let withdraw = |contexts: WithdrawContexts| {
+        vec![
+            compute_budget_ix(CU_LIMIT),
+            withdraw_confidential_escrow_ix(
+                &buyer.pubkey(),
+                &quote,
+                &cash_mint,
+                &buyer_cash,
+                contexts,
+                RESIDUAL,
+                vault_aes.encrypt(0).to_bytes(),
+            ),
+        ]
+    };
+
+    let buyer_cash_before = public_balance(&chain, &buyer_cash).unwrap_or(0);
+    let withdrawn = chain.send(
+        "withdraw:confidential_escrow",
+        &withdraw(withdraw_contexts),
+        &[&buyer],
+    );
+    if !withdrawn.ok() {
+        for l in &withdrawn.logs {
+            println!("      | {l}");
+        }
+        fatal(&format!(
+            "withdraw_confidential_escrow failed: {}",
+            withdrawn.error_summary()
+        ));
+    }
+    let withdraw_cu = withdrawn.compute_units;
+    let withdraw_size = withdrawn.size;
+
+    let buyer_cash_after = public_balance(&chain, &buyer_cash).unwrap_or(0);
+    let residual_recovered = buyer_cash_after.saturating_sub(buyer_cash_before) == RESIDUAL;
+    println!(
+        "   buyer recovered: {} (expected {RESIDUAL})",
+        buyer_cash_after - buyer_cash_before
+    );
+
+    // The vault must now hold nothing in EITHER form.
+    let vault_after_withdraw = read_ct(&chain, &cash_vault).unwrap_or_else(|| fatal("vault"));
+    let vault_emptied = vault_after_withdraw.public_amount == 0
+        && vault_aes.decrypt(&vault_after_withdraw.decryptable) == Some(0);
+    println!(
+        "   vault public balance: {} · confidential: {:?}",
+        vault_after_withdraw.public_amount,
+        vault_aes.decrypt(&vault_after_withdraw.decryptable)
+    );
+
+    // A second withdrawal has nothing to take and a stale equality proof.
+    let withdraw_replay = chain.send(
+        "NEGATIVE:withdraw_replay",
+        &withdraw(withdraw_contexts),
+        &[&buyer],
+    );
+    let withdraw_replay_rejected = !withdraw_replay.ok();
+    println!(
+        "   withdrawal replay: {}",
+        if withdraw_replay_rejected {
+            "REJECTED (correct)"
+        } else {
+            "ACCEPTED (funds could be drained)"
+        }
+    );
+
+    // ---- close both vaults, then the quote -------------------------------
+    let mut vault_rent = 0u64;
+    for (label, who, mint, dest, extras) in [
+        (
+            "bond",
+            &seller,
+            bond_mint,
+            seller_bond,
+            transfer_extra_accounts(&bond_mint, &quote, &seller.pubkey()),
+        ),
+        ("cash", &buyer, cash_mint, buyer_cash, Vec::new()),
+    ] {
+        let before = chain.rpc.balance(&who.pubkey());
+        let s = chain.send(
+            &format!("reclaim:{label}_vault"),
+            &[reclaim_escrow_ix(
+                &who.pubkey(),
+                &quote,
+                &mint,
+                &dest,
+                extras,
+            )],
+            &[who],
+        );
+        if !s.ok() {
+            for l in &s.logs {
+                println!("      | {l}");
+            }
+            fatal(&format!(
+                "reclaim {label} vault failed: {}",
+                s.error_summary()
+            ));
+        }
+        let after = chain.rpc.balance(&who.pubkey());
+        vault_rent += (after + 5_000).saturating_sub(before);
+    }
+    let vaults_closed =
+        chain.rpc.account(&bond_vault).is_none() && chain.rpc.account(&cash_vault).is_none();
+    println!("   both vaults closed: {vaults_closed}");
+
+    let seller_before_close = chain.rpc.balance(&seller.pubkey());
+    let closed = chain.send(
+        "close:quote",
+        &[close_quote_ix(
+            &seller.pubkey(),
+            &quote,
+            &bond_mint,
+            &cash_mint,
+        )],
+        &[&seller],
+    );
+    if !closed.ok() {
+        for l in &closed.logs {
+            println!("      | {l}");
+        }
+        fatal(&format!("close_quote failed: {}", closed.error_summary()));
+    }
+    let quote_rent =
+        (chain.rpc.balance(&seller.pubkey()) + 5_000).saturating_sub(seller_before_close);
+    let quote_closed = chain.rpc.account(&quote).is_none();
+    println!("   quote account closed: {quote_closed} (rent {quote_rent} lamports)");
+
+    // ================================================================= 11 ==
+    println!("\n== 11. close the contexts and reclaim their rent ==");
     let mut rent_recovered = 0u64;
     for (label, kp) in [
         ("equality", &eq_kp),
         ("validity", &val_kp),
         ("range", &range_kp),
         ("amount_binding", &bind_kp),
+        ("attack:equality", &atk_eq),
+        ("attack:validity", &atk_val),
+        ("attack:range", &atk_range),
+        ("attack:amount_binding", &atk_bind),
+        ("attack:wrong_destination", &atk_wrong_dest),
+        ("withdraw:equality", &w_eq),
+        ("withdraw:range", &w_range),
+        ("withdraw:zero_balance", &w_zero),
     ] {
         let before = chain.rpc.balance(&buyer.pubkey());
         let ix = close_context_ix(&kp.pubkey(), &buyer.pubkey(), &buyer.pubkey());
@@ -1298,10 +1504,15 @@ fn main() {
         && destination_private
         && no_delegate
         && quote_settled
-        && replay_rejected;
+        && replay_rejected
+        && residual_recovered
+        && vault_emptied
+        && withdraw_replay_rejected
+        && vaults_closed
+        && quote_closed;
 
     println!("\n== verdict ==");
-    let claims: [(&str, bool); 14] = [
+    let claims: [(&str, bool); 19] = [
         ("off-chain commitment reveal verifies", reveal_verified),
         ("a wrong amount fails that reveal", wrong_amount_rejected),
         ("the bond is escrowed at quote time", bond_escrowed),
@@ -1337,6 +1548,20 @@ fn main() {
             quote_settled,
         ),
         ("a replay of the settlement is rejected", replay_rejected),
+        (
+            "the buyer recovered exactly the unused cash",
+            residual_recovered,
+        ),
+        (
+            "the vault is empty in both public and confidential form",
+            vault_emptied,
+        ),
+        (
+            "a replay of the withdrawal is rejected",
+            withdraw_replay_rejected,
+        ),
+        ("both escrow vaults are closed", vaults_closed),
+        ("the quote account is closed", quote_closed),
     ];
     for (n, (label, ok)) in claims.iter().enumerate() {
         println!(
@@ -1361,6 +1586,17 @@ fn main() {
             .map(|c| c.to_string())
             .unwrap_or_else(|| "-".into())
     );
+    println!(
+        "   withdraw_confidential_escrow   : {withdraw_size} B, {} CU",
+        withdraw_cu
+            .map(|c| c.to_string())
+            .unwrap_or_else(|| "-".into())
+    );
+    println!(
+        "   vault + quote rent recovered   : {} lamports",
+        vault_rent + quote_rent
+    );
+    println!("   proof-context rent recovered   : {rent_recovered} lamports");
 
     let body = format!(
         "{{\"schema\":\"veil-dvp/m4-integrated-settlement/1\",\
@@ -1382,10 +1618,15 @@ fn main() {
          \"residual_correct\":{residual_correct},\
          \"destination_unreadable_by_buyer\":{destination_private},\
          \"no_delegate\":{no_delegate},\"quote_settled_without_plaintext_price\":{quote_settled},\
-         \"replay_rejected\":{replay_rejected}}},\
+         \"replay_rejected\":{replay_rejected},\
+         \"residual_recovered\":{residual_recovered},\"vault_emptied\":{vault_emptied},\
+         \"withdraw_replay_rejected\":{withdraw_replay_rejected},\
+         \"vaults_closed\":{vaults_closed},\"quote_closed\":{quote_closed}}},\
          \"measurements\":{{\"settle_serialized_bytes\":{settle_size},\
          \"packet_limit\":{PACKET_LIMIT},\"settle_compute_units\":{},\
-         \"prepare_compute_units\":{},\"context_rent_recovered\":{rent_recovered}}},\
+         \"prepare_compute_units\":{},\"context_rent_recovered\":{rent_recovered},\
+         \"withdraw_serialized_bytes\":{withdraw_size},\"withdraw_compute_units\":{},\
+         \"vault_and_quote_rent_recovered\":{}}},\
          \"events\":[{}]}}\n",
         json_str(&veil_settlement::ID.to_string()),
         json_str(&eligibility_hook::ID.to_string()),
@@ -1400,6 +1641,10 @@ fn main() {
         prepare_cu
             .map(|c| c.to_string())
             .unwrap_or_else(|| "null".into()),
+        withdraw_cu
+            .map(|c| c.to_string())
+            .unwrap_or_else(|| "null".into()),
+        vault_rent + quote_rent,
         chain.events.join(",")
     );
     std::fs::write(&out_path, body).unwrap_or_else(|e| fatal(&format!("write {out_path}: {e}")));

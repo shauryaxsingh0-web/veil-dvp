@@ -95,6 +95,22 @@ pub struct ConfidentialEscrowPrepared {
     pub prepared_at: i64,
 }
 
+/// The buyer's unspent confidential cash left the vault.
+///
+/// `amount` is the **residual**, never the price, and it is already public:
+/// Token-2022's `Withdraw` takes a plaintext `u64` because the whole point is
+/// to leave the confidential domain.
+#[event]
+pub struct ConfidentialEscrowWithdrawn {
+    pub quote: Pubkey,
+    pub buyer: Pubkey,
+    pub cash_mint: Pubkey,
+    pub cash_vault: Pubkey,
+    pub destination: Pubkey,
+    pub amount: u64,
+    pub withdrawn_at: i64,
+}
+
 #[event]
 pub struct QuoteCancelled {
     pub quote: Pubkey,

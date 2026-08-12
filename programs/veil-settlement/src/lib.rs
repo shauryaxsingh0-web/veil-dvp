@@ -145,6 +145,22 @@ pub mod veil_settlement {
         instructions::prepare_confidential_escrow::handle_prepare_confidential_escrow(ctx, args)
     }
 
+    /// Recover the buyer's unspent confidential cash from a terminal quote (M4).
+    ///
+    /// Withdraws the entire remaining confidential balance to public form,
+    /// zeroes the balance ciphertext so the vault can ever be closed, and sends
+    /// the proceeds to a buyer-owned account. All three steps are program-signed
+    /// CPIs because the vault's owner is the quote PDA.
+    ///
+    /// Without this a settled confidential quote is settleable but not
+    /// terminable — see the module docs.
+    pub fn withdraw_confidential_escrow<'info>(
+        ctx: Context<'info, WithdrawConfidentialEscrow<'info>>,
+        args: ConfidentialWithdrawArgs,
+    ) -> Result<()> {
+        instructions::withdraw_confidential_escrow::handle_withdraw_confidential_escrow(ctx, args)
+    }
+
     /// Seller withdraws an unaccepted quote and reclaims the escrowed bonds.
     pub fn cancel_quote<'info>(ctx: Context<'info, CancelQuote<'info>>) -> Result<()> {
         instructions::cancel_quote::handle_cancel_quote(ctx)
