@@ -104,24 +104,37 @@ not replace one.**
 
 ---
 
-## 4. Storage: 11 GB, of which ~10.5 GB is regenerable
+## 4. Storage: 11 GB locally, of which 3.13 MiB is the repository
+
+The gap between those two numbers is the entire point of this section, so both
+are stated with the command that produced them.
+
+**What would actually be published — 3,279,196 bytes (3.13 MiB) across 219
+tracked files.** The exact byte sum of tracked content, with no block rounding:
+
+```bash
+git ls-files -z | xargs -0 cat | wc -c && git ls-files | wc -l
+```
+
+**Everything else on disk is regenerable build output.** Measured on the
+development machine 2026-08-12 with `du -sh`; these will drift with every build
+and are indicative of proportion, not exact:
 
 | Path | Size | Regenerable? |
 |---|---|---|
-| `target/` | 8.4 GB | Yes — `anchor build` |
+| `target/` | 8.6 GB | Yes — `anchor build` |
 | `tools/m4-context-probe/target/` | 1.1 GB | Yes — `cargo build` in that crate |
-| `tools/m4-balance-verifier/target/` | 648 MB | Yes |
-| `apps/web/node_modules/` | 344 MB | Yes — `npm install` |
-| `.localnet/` | 270 MB | Yes — every script resets its own ledger |
-| `apps/web/.next/` | 95 MB | Yes — `next build` |
+| `tools/m4-balance-verifier/target/` | 615 MB | Yes |
+| `apps/web/node_modules/` | 490 MB | Yes — `npm ci` |
+| `.localnet/` | 271 MB | Yes — every script resets its own ledger |
+| `apps/web/.next/` | 206 MB | Yes — `next build` |
 | `tools/m4-cpi-spike/target/` | 17 MB | Yes |
-| **Tracked source** | see `du -sh` below | — |
 
-Measure it rather than trusting this table, which will drift:
-
-```bash
-git ls-files -z | du -ch --files0-from=- 2>/dev/null | tail -1
-```
+> **`du` versus the byte sum.** The table above uses `du`, which rounds every
+> file up to a disk block — fine at gigabyte scale, misleading at megabyte
+> scale. An earlier revision of this repository quoted the tracked payload as
+> "3.6 MB" from `du` and "3.07 MiB" elsewhere; both described the same files.
+> The byte-sum command above is the one to quote.
 
 ### Safe cleanup — reported, not executed
 
@@ -130,7 +143,7 @@ These are safe in the sense that everything removed is rebuilt by
 deletion is the user's decision and a rebuild costs real minutes.
 
 ```bash
-cargo clean                                                   # ~8.4 GB
+cargo clean                                                   # ~8.6 GB
 ```
 
 ```bash
@@ -140,14 +153,14 @@ cargo clean --manifest-path tools/m4-cpi-spike/Cargo.toml     # ~1.8 GB
 ```
 
 ```bash
-rm -rf .localnet                                              # ~270 MB
+rm -rf .localnet                                              # ~271 MB
 ```
 
 ```bash
-rm -rf apps/web/.next                                         # ~95 MB
+rm -rf apps/web/.next                                         # ~206 MB
 ```
 
-`docs/screenshots/` (~1.5 MB) is tracked on purpose. It is the only binary
+`docs/screenshots/` (1.1 MB) is tracked on purpose. It is the only binary
 content in the repository, it is regenerable with
 `bash scripts/capture-screenshots.sh`, and it is committed because a public
 reader should be able to see the product without installing anything.

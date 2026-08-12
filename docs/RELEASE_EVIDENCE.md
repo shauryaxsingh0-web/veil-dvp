@@ -37,7 +37,8 @@ sends no public-cluster transaction.
 |---|---|
 | Secret scan | Pass — no secret-shaped tracked file or content found |
 | Tracked-file audit | Pass — no keys, ledgers, dependencies or generated binaries tracked |
-| Git payload size | 3.07 MiB across tracked files, not the local 11 GB workspace |
+| Tracked payload | 3,279,196 bytes (3.13 MiB), measured as `git ls-files -z \| xargs -0 cat \| wc -c` — not the local 11 GB workspace |
+| Tracked files | 219 |
 | Remote | Not created; requires Shaurya's confirmation of the final commit |
 
 Only Git-tracked source and evidence may be published. Local validator ledgers,

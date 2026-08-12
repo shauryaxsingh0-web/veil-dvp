@@ -4,7 +4,7 @@
 remote is configured, and nothing has been pushed. Every step below needs
 Shaurya's explicit approval before it is run.
 
-Last audited: 2026-08-12, at commit `e97aa72`.
+Last audited: 2026-08-12, at commit `6fd622a`.
 
 ---
 
@@ -15,18 +15,41 @@ Last audited: 2026-08-12, at commit `e97aa72`.
 | `apps/web` — the simulated walkthrough | 79 |
 | `programs` — the two on-chain Rust programs | 43 |
 | `tests` — the Rust suite | 26 |
+| `docs` | 17 |
 | `tools` — out-of-workspace crates | 16 |
-| `docs` | 16 |
 | `scripts` | 11 |
-| `artifacts` — measured evidence | 9 |
 | root (README, LICENSE, manifests, lockfiles) | 9 |
+| `artifacts` — measured evidence | 9 |
 | `docs/screenshots` — PNG evidence | 8 |
 | `.github` — CI | 1 |
-| **Total tracked** | **218** |
+| **Total tracked** | **219** |
 
-**Payload: 3.6 MB of tracked source, 4.1 MB of Git objects.** Not the 11 GB
-working folder — that is build output, dependency trees and validator ledgers,
-all ignored.
+### Size, and exactly how it was measured
+
+Two figures, each with the command that produced it. Quoting a size without
+its method is how the earlier "3.6 MB" and "3.07 MiB" in this repository came
+to disagree with each other — the first was `du`, which rounds every file up to
+a disk block and inflated the total by roughly 10%.
+
+**Tracked payload — 3,279,196 bytes (3.13 MiB).** The exact byte sum of every
+tracked file's content, with no block rounding:
+
+```bash
+git ls-files -z | xargs -0 cat | wc -c
+```
+
+**Repository object store — 2.19 MiB packed, plus 1.76 MiB still loose:**
+
+```bash
+git count-objects -vH
+```
+
+That second figure is quoted for scale only and is **not stable** — loose
+objects compact into the pack on `git gc`, so the number moves without a single
+file changing. The tracked-payload figure is the one to rely on.
+
+Neither is the 11 GB working folder: that is build output, dependency trees and
+validator ledgers, every byte of it ignored and regenerable.
 
 To see the exact list before approving:
 
@@ -77,8 +100,8 @@ support.
 |---|---|
 | `bash scripts/verify.sh` | **PASS — 17 checks** |
 | `bash scripts/verify.sh --full` | **PASS — 21 checks**, fresh 20/20 settlement |
-| `cd apps/web && npm run verify` | **PASS — 75 tests, 9 suites** |
-| `bash scripts/secret-scan.sh` | **PASS — 217 tracked files, clean** |
+| `cd apps/web && npm run verify` | **PASS — 75 tests across 9 suites** |
+| `bash scripts/secret-scan.sh` | **PASS — 219 tracked files, clean** |
 | Full Git history secret scan | **PASS — 883 objects, clean** |
 | `git diff --check` | **clean** |
 | Clean clone → `npm ci` → frontend gate | **PASS** |
@@ -94,7 +117,7 @@ support.
    does not exist was removed, because it looks real in a manifest a reader
    trusts. §8 sets it once the name is decided.
 2. **Visibility.** Public or private.
-3. **The exact commit to publish.**
+3. **The exact commit to publish.** `main` is at `6fd622a` as audited here.
 4. Whether to publish a tagged release, or just the branch.
 
 ## 7. The order to do it in
