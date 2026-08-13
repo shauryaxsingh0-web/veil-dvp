@@ -74,7 +74,24 @@ jobs:
           sh -c "$(curl -sSfL https://release.anza.xyz/v${SOLANA_VERSION}/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
 
+      # avm and anchor-cli are HOST tools. They are not part of the Veil build
+      # and nothing they compile ends up in a .so.
+      #
+      # Installing them under the repository's pinned 1.89.0 is what broke CI:
+      # `cargo install --git` RE-RESOLVES dependencies rather than using a
+      # lockfile, so it picked up `cargo-platform 0.3.3`, which now requires
+      # rustc 1.91 and refused to compile. Nothing in Veil changed — a
+      # transitive dependency of the installer raised its floor. It never
+      # reproduced locally because Anchor was already installed there.
+      #
+      # RUSTUP_TOOLCHAIN overrides rust-toolchain.toml for THIS STEP ONLY.
+      # Every step after it still compiles Veil with 1.89.0 — the version
+      # Anchor 1.1.2 validates against and the one docs/MASTER_SPEC.md §10
+      # pins. The "Version report" step below prints both, so a future
+      # recurrence is one glance rather than an investigation.
       - name: Install Anchor
+        env:
+          RUSTUP_TOOLCHAIN: stable
         run: |
           cargo install --git https://github.com/solana-foundation/anchor avm \
             --tag "v${ANCHOR_VERSION}" --force
@@ -83,7 +100,8 @@ jobs:
 
       - name: Version report
         run: |
-          rustc --version
+          echo "build toolchain (rust-toolchain.toml): $(rustc --version)"
+          echo "host toolchain  (installs avm/anchor): $(rustup run stable rustc --version)"
           solana --version
           anchor --version
 
