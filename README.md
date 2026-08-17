@@ -827,6 +827,7 @@ in that file.
 | [`docs/DEMO_VIDEO_SCRIPT.md`](docs/DEMO_VIDEO_SCRIPT.md) | The recorded 90–120 second version |
 | [`docs/RELEASE_EVIDENCE.md`](docs/RELEASE_EVIDENCE.md) | Every gate run for this release, with its observed result |
 | [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) | What would be published, what would not, and the order to do it in |
+| [`docs/DEPLOYING_THE_WALKTHROUGH.md`](docs/DEPLOYING_THE_WALKTHROUGH.md) | Deploying the simulated walkthrough to Vercel, and what not to claim about the URL |
 | [`docs/MASTER_SPEC.md`](docs/MASTER_SPEC.md) | Authoritative specification: assets, programs, quote integrity, pinned versions |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System map, PDA map, settlement sequence, why escrow over delegates |
 | [`docs/SECURITY_INVARIANTS.md`](docs/SECURITY_INVARIANTS.md) | All 22 invariants, their enforcing code and proving tests |
