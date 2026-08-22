@@ -30,8 +30,20 @@ revealing the negotiated price publicly.**
 
 ---
 
+## Portfolio architecture overview
+
+For an evergreen, non-milestone explanation of the problem, product thesis,
+architecture, settlement flow, guarantees and long-term opportunity, see the
+eight-page [Viel DVP portfolio architecture PDF](docs/portfolio/Viel_DVP_Portfolio_Architecture.pdf).
+
+The PDF uses the user-confirmed project spelling **Viel DVP**. Some repository
+files retain the earlier **Veil DvP** spelling.
+
+---
+
 ## Contents
 
+- [Portfolio architecture overview](#portfolio-architecture-overview)
 - [The problem, in plain English](#the-problem-in-plain-english)
 - [What delivery-versus-payment means](#what-delivery-versus-payment-means)
 - [What Veil does](#what-veil-does)
@@ -253,6 +265,16 @@ that mint. That is a capability, not a convenience, and it is off.
 Everything below is separated by *how strongly it is evidenced*. Nothing in the
 "freshly verified" column is asserted from a document; each was executed and
 observed during the release run.
+
+### Separate minimal public-devnet baseline
+
+A separate minimal Anchor DvP program was deployed to Solana devnet and used for
+a finalised two-wallet exchange of two mock SPL tokens. This baseline proves the
+public-cluster mechanics of create, deposit and atomic settlement. It is **not**
+a deployment of the repository's `veil-settlement` or `eligibility-hook`
+programs and does **not** prove Token-2022 eligibility, confidential payment or
+INV-22 on a public cluster. See
+[`docs/DEVNET_BASELINE_EVIDENCE.md`](docs/DEVNET_BASELINE_EVIDENCE.md).
 
 ### ✅ Implemented and freshly verified
 
