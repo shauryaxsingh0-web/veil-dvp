@@ -23,6 +23,15 @@ const LINKS = [
 export function TopBar({ network }: { readonly network: NetworkStatus }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const activeNetwork: NetworkStatus = pathname.startsWith("/devnet")
+    ? {
+        label: "Solana devnet",
+        kind: "public-cluster",
+        connected: true,
+        note: "This workspace reads from devnet and sends only wallet-approved test transactions.",
+        paused: false,
+      }
+    : network;
 
   const isCurrent = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -57,7 +66,7 @@ export function TopBar({ network }: { readonly network: NetworkStatus }) {
           >
             Create settlement
           </Link>
-          <NetworkIndicator network={network} />
+          <NetworkIndicator network={activeNetwork} />
           <button
             type="button"
             className="btn btn--quiet nav__toggle"

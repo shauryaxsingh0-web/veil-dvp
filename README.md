@@ -286,7 +286,7 @@ for rejected actions and exact refunds.
 | Both programs build with zero warnings | `anchor build --ignore-keys` in `scripts/verify.sh` |
 | **188** Rust workspace tests pass | `cargo test --workspace` |
 | **17** confidential-balance verifier tests pass | out-of-workspace crate, own lockfile |
-| **76** frontend tests across **10** suites pass | `cd apps/web && npm run verify` |
+| **77** frontend tests across **11** suites pass | `cd apps/web && npm run verify` |
 | Format, lint (`-D warnings`), typecheck, production build all clean | both gates |
 | A complete confidential DvP executes end to end on a real validator | `scripts/verify.sh --full` |
 | **20/20** settlement claims hold | `artifacts/m4-integrated-settlement.json` |
