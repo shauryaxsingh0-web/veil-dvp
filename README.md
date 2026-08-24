@@ -274,7 +274,10 @@ public-cluster mechanics of create, deposit and atomic settlement. It is **not**
 a deployment of the repository's `veil-settlement` or `eligibility-hook`
 programs and does **not** prove Token-2022 eligibility, confidential payment or
 INV-22 on a public cluster. See
-[`docs/DEVNET_BASELINE_EVIDENCE.md`](docs/DEVNET_BASELINE_EVIDENCE.md).
+[`docs/DEVNET_BASELINE_EVIDENCE.md`](docs/DEVNET_BASELINE_EVIDENCE.md) for the
+successful exchange and
+[`docs/DEVNET_FAILURE_RECOVERY_EVIDENCE.md`](docs/DEVNET_FAILURE_RECOVERY_EVIDENCE.md)
+for rejected actions and exact refunds.
 
 ### ✅ Implemented and freshly verified
 
@@ -283,7 +286,7 @@ INV-22 on a public cluster. See
 | Both programs build with zero warnings | `anchor build --ignore-keys` in `scripts/verify.sh` |
 | **188** Rust workspace tests pass | `cargo test --workspace` |
 | **17** confidential-balance verifier tests pass | out-of-workspace crate, own lockfile |
-| **75** frontend tests across **9** suites pass | `cd apps/web && npm run verify` |
+| **76** frontend tests across **10** suites pass | `cd apps/web && npm run verify` |
 | Format, lint (`-D warnings`), typecheck, production build all clean | both gates |
 | A complete confidential DvP executes end to end on a real validator | `scripts/verify.sh --full` |
 | **20/20** settlement claims hold | `artifacts/m4-integrated-settlement.json` |
@@ -299,12 +302,14 @@ INV-22 on a public cluster. See
 | Proof contexts survive between preparation and settlement; replay rejected | `artifacts/m4-context-replay.json` |
 | Confidential transfer by CPI under a PDA authority | `artifacts/m4-cpi-spike.json` |
 
-### 🟡 Simulated product walkthrough
+### 🟡 Simulated walkthrough plus minimal live-devnet workspace
 
-`apps/web` is deterministic and in-memory. It exposes only the settlement
-journey, labels every screen as simulated, never contacts Solana, never requests
-a wallet signature and never invents a transaction signature. Its purpose is to
-make the protocol understandable; it is not the protocol proof.
+The main `apps/web` dashboard is deterministic and in-memory. It exposes the
+settlement journey, labels every simulated screen and never invents a
+transaction signature. A separate `/devnet` route can connect an installed
+Solana wallet to the separate minimal public-devnet baseline program described
+above. It supports create, asset deposit, payment deposit, atomic settlement,
+cancellation/refund and on-chain state inspection using test tokens only.
 
 The protocol proof is separate: real Veil programs, real Token-2022 confidential
 transfers and the full lifecycle executed on an isolated local validator. Those
@@ -319,14 +324,16 @@ measurements live in `artifacts/` and are surfaced under **How it works**.
 - A permissionless crank for a stalled buyer — and there cannot be one; see
   [`docs/TERMINAL_ROUTES.md`](docs/TERMINAL_ROUTES.md) §4.
 
-### 🚫 Public-cluster deployment: not attempted
+### 🚫 Confidential-program public-cluster deployment: not attempted
 
-**Neither program has ever been deployed to devnet, testnet or mainnet.** Every
+**Neither of the repository's confidential settlement programs has been
+deployed to devnet, testnet or mainnet.** Every
 validator used is local, isolated, on its own ports and ledger, started and
 stopped by its own script. Token-2022 is *read* from devnet at genesis via
-`--clone-upgradeable-program`; **no transaction is ever sent to a public
-cluster**, and the settlement artifact records `public_cluster_deployment:
-false`. The repository has **no Git remote**.
+`--clone-upgradeable-program`; their settlement artifact records
+`public_cluster_deployment: false`. The separate minimal baseline program and
+the `/devnet` browser workspace do send test transactions to public devnet, but
+they do not implement the confidential Token-2022 architecture.
 
 This is why the project is described as a **pre-deployment release candidate**
 and not as complete.
@@ -572,19 +579,21 @@ reality.
 
 ## The web application
 
-`apps/web` is a Next.js 16 / React 19 **simulated product walkthrough**, written
-in the user's vocabulary rather than the protocol's. A person does not have "a
+`apps/web` is a Next.js 16 / React 19 product interface. Its main dashboard is a
+**simulated product walkthrough**, written in the user's vocabulary rather than
+the protocol's. A person does not have "a
 quote with a confidential cash leg"; they have "a settlement whose private
 agreed payment is protected". The mapping between those vocabularies is
 documented on every type in `lib/domain.ts` so the two can be checked against
 each other.
 
-The public release deliberately has five destinations and one story. It does
-not connect a wallet and it sends no Solana transaction.
+The simulation remains clearly separated from the live public-devnet baseline.
+Only `/devnet` requests wallet signatures or sends Solana transactions.
 
 | Route | What it does |
 |---|---|
 | `/` | Explicitly labelled Demo workspace and settlement activity |
+| `/devnet` | Wallet-signed operations against the separate minimal public-devnet DvP program |
 | `/settlements` | Four tabs, search, sort, privacy filter, full history |
 | `/settlements/new` | Guided four-step create flow |
 | `/settlements/[id]` | Detail, timeline, primary action, Advanced details |

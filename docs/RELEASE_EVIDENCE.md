@@ -5,16 +5,18 @@ completed from fresh command output immediately before publication.
 
 ## Product walkthrough
 
-The web application is simulated. It connects no wallet, sends no Solana
-transaction and proves only that the settlement journey renders and can be
-understood.
+The main dashboard is simulated and proves only that the settlement journey
+renders and can be understood. The separate `/devnet` workspace connects an
+installed wallet to the minimal public-devnet baseline program using test
+tokens. It is not evidence that the confidential Token-2022 programs are
+deployed publicly.
 
 | Gate | Result |
 |---|---|
 | Node version | `v26.4.0` locally; CI pins Node 22 |
 | `npm ci` | Pass — 458 packages installed from the lockfile |
 | `npm run verify` | Pass — format, lint, types, tests and build |
-| Frontend tests | 75 passing across 9 suites |
+| Frontend tests | 76 passing across 10 suites |
 | Production build | Pass — Next.js 16.3.0 optimized build |
 
 ## Protocol proof

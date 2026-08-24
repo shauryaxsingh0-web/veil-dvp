@@ -61,3 +61,6 @@ public-devnet happy-path trade with exactly reconciled balances. The repository'
 advanced confidential and eligibility-aware architecture remains separately
 evidenced by its local-validator tests and artifacts until those programs are
 deployed and reproduced on a public cluster.
+
+The corresponding rejected-action and refund evidence is recorded in
+[`DEVNET_FAILURE_RECOVERY_EVIDENCE.md`](DEVNET_FAILURE_RECOVERY_EVIDENCE.md).

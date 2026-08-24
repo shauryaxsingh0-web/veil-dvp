@@ -48,6 +48,9 @@ export default async function HomePage() {
           </p>
         </div>
         <div className="hero-actions">
+          <Link href="/devnet" className="btn btn--primary btn--lg">
+            Open live devnet
+          </Link>
           <Link href="/settlements/new" className="btn btn--primary btn--lg">
             Create settlement
           </Link>
@@ -56,9 +59,9 @@ export default async function HomePage() {
           </Link>
         </div>
         <Note tone="info">
-          These screens use simulated records. The separate protocol proof under
-          <strong> How it works</strong> comes from real Veil programs executed on an
-          isolated Solana validator.
+          The dashboard below remains a simulated product walkthrough. The separate
+          <strong> Live devnet</strong> workspace sends wallet-approved test transactions
+          to the deployed public Solana devnet program.
         </Note>
       </section>
 

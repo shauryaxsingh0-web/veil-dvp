@@ -22,6 +22,10 @@ describe("Hacker House release scope", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Demo workspace" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open live devnet" })).toHaveAttribute(
+      "href",
+      "/devnet",
+    );
     expect(screen.getByRole("link", { name: "Create settlement" })).toHaveAttribute(
       "href",
       "/settlements/new",
@@ -39,6 +43,7 @@ describe("Hacker House release scope", () => {
     render(<TopBar network={DEMO_NETWORK} />);
 
     expect(screen.getAllByRole("link", { name: "Overview" })).not.toHaveLength(0);
+    expect(screen.getAllByRole("link", { name: "Live devnet" })).not.toHaveLength(0);
     expect(screen.getAllByRole("link", { name: "Settlements" })).not.toHaveLength(0);
     expect(screen.getAllByRole("link", { name: "How it works" })).not.toHaveLength(0);
     expect(screen.getAllByRole("link", { name: "Run guided demo" })).not.toHaveLength(0);

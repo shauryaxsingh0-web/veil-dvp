@@ -7,10 +7,10 @@ export function Footer() {
     <footer className="footer">
       <div className="footer__inner">
         <p>
-          Veil is an unaudited predeployment prototype. It is not currently intended for
-          real assets or real money.
+          Viel DVP is an unaudited prototype. Its live workspace is limited to Solana
+          devnet and test tokens; it is not intended for real assets or real money.
         </p>
-        <p>Simulated frontend · mock assets · local testing only</p>
+        <p>Simulated walkthrough · public devnet proof · no mainnet support</p>
       </div>
     </footer>
   );

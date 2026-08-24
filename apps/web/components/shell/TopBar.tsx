@@ -7,6 +7,7 @@ import type { NetworkStatus } from "@/lib/adapter/types";
 
 const LINKS = [
   { href: "/", label: "Overview" },
+  { href: "/devnet", label: "Live devnet" },
   { href: "/settlements", label: "Settlements" },
   { href: "/how-it-works", label: "How it works" },
   { href: "/demo", label: "Run guided demo" },
@@ -33,7 +34,7 @@ export function TopBar({ network }: { readonly network: NetworkStatus }) {
           <span className="brand__mark" aria-hidden="true">
             V
           </span>
-          <span>Veil</span>
+          <span>Viel DVP</span>
         </Link>
 
         <nav className="nav nav--desktop" aria-label="Main">

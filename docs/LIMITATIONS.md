@@ -189,11 +189,12 @@ makes the confidentiality **weak in practice however strong the cryptography is*
 
 ---
 
-## The product walkthrough is simulated
+## The main product walkthrough is simulated
 
-`apps/web` is a **deterministic in-memory walkthrough**, not a connected Solana
-client. It exposes the settlement journey only and labels every screen
-`Simulated UI`. Stated precisely:
+The main `apps/web` dashboard is a **deterministic in-memory walkthrough** and
+labels every simulated screen `Simulated UI`. The separate `/devnet` route is a
+connected client for the minimal public-devnet baseline program only; it does
+not expose the repository's confidential Token-2022 lifecycle. Stated precisely:
 
 - **Discovery is not shipped.** Dormant implementation files remain temporarily
   to avoid a risky deletion before the event, but every `/market/**` URL redirects
@@ -206,13 +207,15 @@ client. It exposes the settlement journey only and labels every screen
 
 ---
 
-## Neither Veil program has been deployed to any cluster
+## Neither confidential Veil program has been deployed to a public cluster
 
 Every validator used anywhere in this repository is local, isolated, on its own
 ports and ledger, started and stopped by its own script. Token-2022 is *read*
 from devnet at genesis via `--clone-upgradeable-program`; **no transaction is
 ever sent to a public cluster**, and the settlement artifact records
-`public_cluster_deployment: false`.
+`public_cluster_deployment: false`. The separate minimal baseline program has
+been deployed to devnet and can be operated through `/devnet`; it is not either
+of the confidential programs discussed in this section.
 
 One consequence surfaced during the M4 CPI spike and still applies to any future
 deployment: Agave 4.1.2 **refuses to load an sbpf v0 executable** — *"Detected

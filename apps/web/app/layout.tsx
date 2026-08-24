@@ -7,12 +7,12 @@ import "./components.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Veil — confidential settlement on Solana",
-    template: "%s · Veil",
+    default: "Viel DVP — atomic settlement on Solana",
+    template: "%s · Viel DVP",
   },
   description:
     "An experimental Solana DvP protocol for tokenised assets with exact confidential Token-2022 payment verification.",
-  applicationName: "Veil",
+  applicationName: "Viel DVP",
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
   },
