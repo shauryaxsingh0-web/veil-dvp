@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LiveDevnetWorkspace } from "./LiveDevnetWorkspace";
+import styles from "./page.module.css";
 
 export const metadata: Metadata = {
   title: "Live devnet workspace",
@@ -9,25 +10,46 @@ export const metadata: Metadata = {
 
 export default function DevnetPage() {
   return (
-    <div className="page stack-7">
-      <section className="stack-5">
-        <div className="stack">
-          <span className="badge badge--positive">Live Solana devnet</span>
-          <h1 className="display">Operate the deployed DVP program</h1>
-          <p className="lede">
-            Connect a Solana wallet to create, fund, settle or cancel a
-            delivery-versus-payment trade using test tokens. Every signed action is
-            submitted to the public devnet and can be checked independently in Solana
-            Explorer.
+    <div className={`page ${styles.page}`}>
+      <section className={styles.hero}>
+        <div className={styles.heroCopy}>
+          <div className={styles.liveLabel}>
+            <span className={styles.liveDot} aria-hidden="true" />
+            Public test network
+          </div>
+          <h1 className={styles.heroTitle}>
+            Atomic settlement, operated from your wallet
+          </h1>
+          <p className={styles.heroLede}>
+            Create a delivery-versus-payment instruction, reserve both token legs and
+            exchange them in one indivisible Solana transaction. Every action is
+            independently verifiable on devnet.
           </p>
         </div>
-        <div className="note note--caution">
-          <span className="note__icon" aria-hidden="true">
-            !
-          </span>
+
+        <ol className={styles.journey} aria-label="Settlement journey">
+          <li>
+            <span>01</span>
+            <strong>Define</strong>
+            <small>Set parties, assets and terms</small>
+          </li>
+          <li>
+            <span>02</span>
+            <strong>Reserve</strong>
+            <small>Fund both protected vaults</small>
+          </li>
+          <li>
+            <span>03</span>
+            <strong>Settle</strong>
+            <small>Exchange both legs atomically</small>
+          </li>
+        </ol>
+
+        <div className={styles.safetyNote}>
+          <span aria-hidden="true">i</span>
           <p>
-            Devnet only. The program is unaudited and must not be used with real assets,
-            real money or a mainnet wallet containing valuable tokens.
+            <strong>Devnet only.</strong> Use test tokens and a test wallet only. The
+            program is unaudited and is not intended for real assets or money.
           </p>
         </div>
       </section>

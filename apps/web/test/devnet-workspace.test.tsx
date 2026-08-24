@@ -9,7 +9,9 @@ describe("live devnet workspace", () => {
     render(<DevnetPage />);
 
     expect(
-      screen.getByRole("heading", { name: "Operate the deployed DVP program" }),
+      screen.getByRole("heading", {
+        name: "Atomic settlement, operated from your wallet",
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Devnet only/i)).toBeInTheDocument();
     expect(

@@ -23,7 +23,11 @@ const LINKS = [
 export function TopBar({ network }: { readonly network: NetworkStatus }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const activeNetwork: NetworkStatus = pathname.startsWith("/devnet")
+  const isDevnet = pathname.startsWith("/devnet");
+  const primaryAction = isDevnet
+    ? { href: "/how-it-works", label: "View architecture" }
+    : { href: "/settlements/new", label: "Create settlement" };
+  const activeNetwork: NetworkStatus = isDevnet
     ? {
         label: "Solana devnet",
         kind: "public-cluster",
@@ -61,10 +65,10 @@ export function TopBar({ network }: { readonly network: NetworkStatus }) {
 
         <div className="topbar__end">
           <Link
-            href="/settlements/new"
+            href={primaryAction.href}
             className="btn btn--primary topbar__create topbar__create--desktop"
           >
-            Create settlement
+            {primaryAction.label}
           </Link>
           <NetworkIndicator network={activeNetwork} />
           <button
@@ -94,11 +98,11 @@ export function TopBar({ network }: { readonly network: NetworkStatus }) {
           </Link>
         ))}
         <Link
-          href="/settlements/new"
+          href={primaryAction.href}
           className="btn btn--primary topbar__create"
           onClick={() => setOpen(false)}
         >
-          Create settlement
+          {primaryAction.label}
         </Link>
       </nav>
     </header>
