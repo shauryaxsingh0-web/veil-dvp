@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Buffer } from "buffer";
 import {
   Connection,
   PublicKey,
